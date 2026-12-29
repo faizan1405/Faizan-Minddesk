@@ -6,7 +6,6 @@ import { Check, Download, Loader2, Lock, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Slider } from "@/components/ui/slider";
 import {
   AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
@@ -16,7 +15,6 @@ import { displayNameOf, initialsOf, meKey, useAuth, type AuthUser } from "@/hook
 import { useSettings, useUpdateSettings } from "@/hooks/use-settings";
 import { DisplayName, START_PAGES, START_PAGE_LABEL, isTimeZone, type Settings } from "@/lib/settings-shared";
 import { formatTime } from "@/lib/calendar";
-import { fmtMinute } from "@/lib/plan-shared";
 import { Card, Row, Segmented, Toggle } from "./controls";
 
 function useSet() {
@@ -148,7 +146,7 @@ export function DateTimeSection() {
   const now = new Date();
   return (
     <div className="space-y-4">
-      <Card title="Time zone" description="Used for today's date, Plan Your Day and habits. Saved history is not changed.">
+      <Card title="Time zone" description="Used for today's date and habits. Saved history is not changed.">
         <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); if (valid) set("time_zone", tz.trim()); }}>
           <Input list="md-zones" value={tz} onChange={(e) => setTz(e.target.value)} aria-label="Time zone" aria-invalid={!valid}
             className="h-11 rounded-xl" placeholder="Asia/Kolkata" />
@@ -158,91 +156,11 @@ export function DateTimeSection() {
         {!valid && <p className="text-sm text-destructive">Pick a time zone from the list, e.g. Asia/Kolkata.</p>}
         <p className="text-xs text-muted-foreground">Now in {s.time_zone}: {formatTime(now, s.time_zone)}</p>
       </Card>
-      <Card>
-        <Row label="Clock format" hint={`Example: ${fmtMinute(9 * 60 + 30)}`}>
-          <Segmented label="Clock format" value={s.clock} onChange={(v) => set("clock", v)}
-            options={[{ value: "12", label: "12-hour" }, { value: "24", label: "24-hour" }]} />
-        </Row>
-        <Row label="Week starts on" hint="Date picker and weekly summaries.">
-          <Segmented label="Week starts on" value={s.week_start} onChange={(v) => set("week_start", v)}
-            options={[{ value: "monday", label: "Monday" }, { value: "sunday", label: "Sunday" }]} />
-        </Row>
-      </Card>
     </div>
   );
 }
 
-// ---------------- 4. Task Preferences ----------------
-export function TaskSection() {
-  const s = useSettings();
-  const set = useSet();
-  return (
-    <Card>
-      <Row label="Sort tasks by" hint="Due date and newest only change what you see; your manual order is kept. Move up/down works in Manual order.">
-        <Segmented label="Sort tasks by" value={s.task_sort} onChange={(v) => set("task_sort", v)}
-          options={[{ value: "manual", label: "Manual" }, { value: "due", label: "Due date" }, { value: "newest", label: "Newest" }]} />
-      </Row>
-      <Toggle id="st-done" label="Show completed tasks" hint="Start with the Completed section open. You can still open or close it."
-        checked={s.show_completed} onChange={(v) => set("show_completed", v)} />
-      <Row label="Default due date" hint="Only for new tasks.">
-        <Segmented label="Default due date" value={s.default_due} onChange={(v) => set("default_due", v)}
-          options={[{ value: "none", label: "No date" }, { value: "today", label: "Today" }, { value: "tomorrow", label: "Tomorrow" }]} />
-      </Row>
-      <Row label="Open My Tasks on" hint="Used when MindDesk opens on My Tasks.">
-        <Segmented label="Default task view" value={s.start_page === "starred" ? "starred" : "tasks"}
-          onChange={(v) => set("start_page", v)}
-          options={[{ value: "tasks", label: "Lists" }, { value: "starred", label: "Starred" }]} />
-      </Row>
-    </Card>
-  );
-}
-
-// ---------------- 5. Focus & Productivity ----------------
-function MinutesField({ id, label, value, min, max, onSave }: { id: string; label: string; value: number; min: number; max: number; onSave: (v: number) => void }) {
-  const [v, setV] = useState(String(value));
-  useEffect(() => setV(String(value)), [value]);
-  const n = Number(v);
-  const ok = Number.isInteger(n) && n >= min && n <= max;
-  return (
-    <div className="space-y-1">
-      <label htmlFor={id} className="text-xs text-muted-foreground">{label}</label>
-      <Input id={id} type="number" inputMode="numeric" min={min} max={max} value={v} aria-invalid={!ok}
-        onChange={(e) => setV(e.target.value)} onBlur={() => (ok ? n !== value && onSave(n) : setV(String(value)))}
-        className="h-11 rounded-xl" />
-      <p className={cn("text-[11px]", ok ? "text-muted-foreground" : "text-destructive")}>{min}–{max} min</p>
-    </div>
-  );
-}
-
-export function FocusSection() {
-  const s = useSettings();
-  const set = useSet();
-  return (
-    <div className="space-y-4">
-      <Card title="Timer lengths" description="Used by Focus Mode in Plan Your Day. Every 4th break is a long break.">
-        <div className="grid grid-cols-3 gap-3">
-          <MinutesField id="sf-focus" label="Focus" value={s.focus_minutes} min={1} max={180} onSave={(v) => set("focus_minutes", v)} />
-          <MinutesField id="sf-short" label="Short break" value={s.short_break_minutes} min={1} max={60} onSave={(v) => set("short_break_minutes", v)} />
-          <MinutesField id="sf-long" label="Long break" value={s.long_break_minutes} min={1} max={90} onSave={(v) => set("long_break_minutes", v)} />
-        </div>
-      </Card>
-      <Card>
-        <Toggle id="sf-auto" label="Auto-start next session" hint="Start the break or next focus as soon as one ends. Only while Focus Mode is open."
-          checked={s.auto_start} onChange={(v) => set("auto_start", v)} />
-        <Toggle id="sf-sound" label="Completion sound" hint="A short chime when a session ends. A message is always shown too."
-          checked={s.sound} onChange={(v) => set("sound", v)} />
-        <Row label="Volume" hint={`${s.volume}%`}>
-          <div className="w-48">
-            <Slider aria-label="Volume" min={0} max={100} step={5} value={[s.volume]} disabled={!s.sound}
-              onValueChange={([v]) => v !== undefined && set("volume", v)} />
-          </div>
-        </Row>
-      </Card>
-    </div>
-  );
-}
-
-// ---------------- 6. Workspace & Layout ----------------
+// ---------------- 4. Workspace & Layout ----------------
 export function WorkspaceSection() {
   const s = useSettings();
   const set = useSet();
@@ -258,13 +176,11 @@ export function WorkspaceSection() {
           {START_PAGES.map((p) => <option key={p} value={p}>{START_PAGE_LABEL[p]}</option>)}
         </select>
       </Row>
-      <Toggle id="sw-side" label="Expand My Tasks in the sidebar" hint="Computers and tablets. Applies next time MindDesk opens."
-        checked={s.sidebar_tasks_open} onChange={(v) => set("sidebar_tasks_open", v)} />
     </Card>
   );
 }
 
-// ---------------- 7. Accessibility ----------------
+// ---------------- 5. Accessibility ----------------
 const SHORTCUTS: { area: string; items: [string, string][] }[] = [
   { area: "Notes", items: [["Enter (in title)", "Jump to the first line"], ["Enter", "New line of the same type"], ["Backspace (at start)", "Turn into text / join with the line above"], ["↑ / ↓", "Move between lines"]] },
   { area: "Mind Maps", items: [["Tab", "Add child topic"], ["Enter", "Add sibling topic"], ["F2 / Space / double-click", "Edit title"], ["Delete / Backspace", "Delete topic or connection"], ["Ctrl/⌘ + D", "Duplicate branch"], [". or /", "Collapse / expand branch"], ["Ctrl/⌘ + Z", "Undo"], ["Ctrl/⌘ + Shift + Z, Ctrl + Y", "Redo"], ["Ctrl/⌘ + F", "Search topics"], ["Esc", "Deselect / cancel"], ["Alt/Option + drag", "Move only this topic"]] },
@@ -302,14 +218,15 @@ export function AccessibilitySection() {
   );
 }
 
-// ---------------- 8. Data & Backup ----------------
+// ---------------- 6. Data & Backup ----------------
 type Counts = Record<"task_lists" | "tasks" | "notes" | "project_pages" | "projects" | "events" | "plan_activities" | "mind_maps" | "habits" | "routines", number> & { preservation_mode?: boolean };
 const COUNT_LABEL: [keyof Counts, string][] = [
-  ["tasks", "Tasks"], ["task_lists", "Task lists"], ["notes", "Notes"], ["plan_activities", "Planned activities"], ["mind_maps", "Mind maps"], ["habits", "Habits"], ["routines", "Routines"],
+  ["notes", "Notes"], ["mind_maps", "Mind maps"], ["habits", "Habits"], ["routines", "Routines"],
 ];
 // Records from the removed Projects and Calendar screens stay stored; they are listed only when some exist.
 const OLD_COUNT_LABEL: [keyof Counts, string][] = [
   ["projects", "Old projects (kept)"], ["project_pages", "Old project pages (kept)"], ["events", "Old calendar events (kept)"],
+  ["tasks", "Old tasks (kept)"], ["task_lists", "Old task lists (kept)"], ["plan_activities", "Old planned activities (kept)"],
 ];
 
 export function DataSection() {
@@ -355,7 +272,7 @@ export function DataSection() {
           </dl>
         )}
       </Card>
-      <Card title="Export my data" description="Downloads a JSON backup (format minddesk-backup, version 1) with tasks, notes, plans, mind maps, habits and your preferences (older project and calendar records are included too). Passwords and sign-in data are never included.">
+      <Card title="Export my data" description="Downloads a JSON backup (format minddesk-backup, version 1) with notes, mind maps, habits and your preferences (older task, plan, project and calendar records are included too). Passwords and sign-in data are never included.">
         <Button onClick={exportData} disabled={exporting} className="h-11 gap-2 rounded-xl">
           {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Export my data
         </Button>
@@ -364,7 +281,7 @@ export function DataSection() {
       <Card title="Import a backup">
         <p className="text-sm text-muted-foreground">Restoring from a backup isn't available yet. Keep your exported files safe — they'll work with import once it's added.</p>
       </Card>
-      <Card tone="danger" title="Delete workspace data" description="Permanently deletes all your tasks, lists, notes, old project and calendar records, plans and focus history, mind maps, habits and routines. Your account, sign-in, preferences, and My Private Vault (passwords & documents) remain safe.">
+      <Card tone="danger" title="Delete workspace data" description="Permanently deletes all your notes, mind maps, habits and routines, plus hidden old records (tasks, lists, plans, focus history, projects, calendar). Your account, sign-in, preferences, and My Private Vault (passwords & documents) remain safe.">
         <Button variant="destructive" className="h-11 rounded-xl" disabled={!!user?.preview || isPreservationActive} onClick={() => setDelOpen(true)}>
           {isPreservationActive ? "Workspace deletion disabled" : "Delete workspace data…"}
         </Button>
@@ -395,7 +312,7 @@ function DeleteDataDialog({ open, onOpenChange, onDone, isPreservationActive = t
       <AlertDialogContent className="rounded-2xl">
         <AlertDialogHeader>
           <AlertDialogTitle>Delete workspace data?</AlertDialogTitle>
-          <AlertDialogDescription>This permanently deletes all your workspace notes, tasks, projects, plans, mind maps, habits and routines. Your account, sign-in, preferences, and My Private Vault (passwords and documents) remain safe. This cannot be undone. Export a backup first if you might need it.</AlertDialogDescription>
+          <AlertDialogDescription>This permanently deletes all your notes, mind maps, habits and routines, including hidden old tasks, plans, projects and calendar records. Your account, sign-in, preferences, and My Private Vault (passwords and documents) remain safe. This cannot be undone. Export a backup first if you might need it.</AlertDialogDescription>
         </AlertDialogHeader>
         {isPreservationActive && (
           <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-600 dark:text-amber-400">

@@ -65,7 +65,7 @@ describe("iPhone Home Screen app", () => {
   });
 
   it("keeps pull-to-refresh out of editors, maps and the vault", () => {
-    for (const p of ["/tasks", "/notes", "/habits", "/plan"]) expect(pullToRefreshAllowed(p), p).toBe(true);
+    for (const p of ["/notes", "/habits", "/mind-maps"]) expect(pullToRefreshAllowed(p), p).toBe(true);
     for (const p of ["/vault", "/notes/1", "/mind-maps/1", "/auth"]) expect(pullToRefreshAllowed(p), p).toBe(false);
   });
 });

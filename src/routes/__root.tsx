@@ -82,7 +82,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { title: "MindDesk" },
-      { name: "description", content: "MindDesk — your personal workspace for tasks, notes and plans." },
+      { name: "description", content: "MindDesk — your personal workspace for habits, notes and mind maps." },
       { property: "og:type", content: "website" },
       { property: "og:image", content: "/logo.png" },
       { name: "twitter:card", content: "summary_large_image" },

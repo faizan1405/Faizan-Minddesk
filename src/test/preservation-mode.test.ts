@@ -25,8 +25,6 @@ import { Route as AuthMeRoute } from "@/routes/api.auth.me";
 import { Route as VaultEntryRoute } from "@/routes/api.vault.entries.$id";
 import { Route as VaultDocRoute } from "@/routes/api.vault.documents.$id";
 import { Route as VaultAttachmentRoute } from "@/routes/api.vault.documents.attachments.$id";
-import { Route as PlanActivityRoute } from "@/routes/api.plan.activities.$id";
-import { Route as PlanCategoryRoute } from "@/routes/api.plan.categories.$id";
 
 describe("MindDesk — Data Preservation Mode Safety Gate", () => {
   const originalEnv = { ...process.env };
@@ -460,49 +458,6 @@ describe("MindDesk — Data Preservation Mode Safety Gate", () => {
       const json = await res.json();
       expect(json.version).toBe(2);
       expect(mockPrisma.vaultDocument.updateMany).toHaveBeenCalled();
-    });
-
-    it("blocks DELETE /api/plan/activities/$id with HTTP 423 Locked", async () => {
-      const mockPrisma = {
-        planActivity: {
-          deleteMany: vi.fn(),
-        },
-      };
-      (globalThis as any).__prisma = mockPrisma;
-      vi.spyOn(apiServer, "db").mockReturnValue(mockPrisma as any);
-      vi.spyOn(apiServer, "requireUser").mockResolvedValue(mockUser as any);
-
-      const handlers = (PlanActivityRoute.options as any).server.handlers;
-      const req = new Request("http://localhost/api/plan/activities/activity-1", { method: "DELETE" });
-
-      const res = await handlers.DELETE({ request: req, params: { id: "activity-1" } });
-      expect(res.status).toBe(423);
-
-      const json = await res.json();
-      expect(json.error).toMatch(/Deleting planned activities is disabled/i);
-      expect(mockPrisma.planActivity.deleteMany).not.toHaveBeenCalled();
-    });
-
-    it("blocks DELETE /api/plan/categories/$id with HTTP 423 Locked", async () => {
-      const mockPrisma = {
-        planCategory: {
-          findFirst: vi.fn().mockResolvedValue({ id: "cat-1", userId: mockUser.id, isDefault: false }),
-          delete: vi.fn(),
-        },
-      };
-      (globalThis as any).__prisma = mockPrisma;
-      vi.spyOn(apiServer, "db").mockReturnValue(mockPrisma as any);
-      vi.spyOn(apiServer, "requireUser").mockResolvedValue(mockUser as any);
-
-      const handlers = (PlanCategoryRoute.options as any).server.handlers;
-      const req = new Request("http://localhost/api/plan/categories/cat-1", { method: "DELETE" });
-
-      const res = await handlers.DELETE({ request: req, params: { id: "cat-1" } });
-      expect(res.status).toBe(423);
-
-      const json = await res.json();
-      expect(json.error).toMatch(/Deleting activity categories is disabled/i);
-      expect(mockPrisma.planCategory.delete).not.toHaveBeenCalled();
     });
   });
 

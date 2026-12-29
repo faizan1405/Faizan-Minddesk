@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/lib/api-client";
-import { listsKey, tasksKey } from "@/lib/tasks";
 import { pagesKey } from "@/lib/pages";
 
 export type TrashItemType =
@@ -51,12 +50,9 @@ export function useTrashActions() {
 
   const refreshAll = () => {
     qc.invalidateQueries({ queryKey: trashKey });
-    qc.invalidateQueries({ queryKey: listsKey });
-    qc.invalidateQueries({ queryKey: tasksKey });
     qc.invalidateQueries({ queryKey: pagesKey });
     qc.invalidateQueries({ queryKey: ["mind_maps"] });
     qc.invalidateQueries({ queryKey: ["habits"] });
-    qc.invalidateQueries({ queryKey: ["analytics"] });
     qc.invalidateQueries({ queryKey: ["data-summary"] });
   };
 

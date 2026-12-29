@@ -4,7 +4,6 @@ import { Loader2 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app/AppSidebar";
-import { CreateMenu } from "@/components/app/CreateMenu";
 import { PreviewBanner } from "@/components/app/PreviewBanner";
 import { MobileBottomNav } from "@/components/app/MobileBottomNav";
 import { Logo } from "@/components/app/Logo";
@@ -53,7 +52,7 @@ function SignedInShell() {
   // Wait briefly for preferences so times and week layout render right the first time (falls back to defaults on error).
   if (sq.isPending) return <Spinner />;
   // Remount pages when time-related preferences change so every time label re-renders.
-  const prefsKey = `${s.time_zone}|${s.clock}|${s.week_start}`;
+  const prefsKey = s.time_zone;
   return <Shell prefsKey={prefsKey} />;
 }
 
@@ -70,10 +69,6 @@ function Shell({ prefsKey }: { prefsKey: string }) {
             <div className="flex items-center gap-2 md:hidden">
               <Logo className="h-6 w-6" />
               <span className="text-[15px] font-semibold tracking-tight">MindDesk</span>
-            </div>
-            <div className="flex-1" />
-            <div className="md:hidden">
-              <CreateMenu compact />
             </div>
           </header>
           <main className="min-w-0 flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">

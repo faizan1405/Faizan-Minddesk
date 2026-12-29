@@ -2,7 +2,7 @@
   "id": "/",
   "name": "MindDesk",
   "short_name": "MindDesk",
-  "description": "Your personal workspace for tasks, notes and plans.",
+  "description": "Your personal workspace for habits, notes and mind maps.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

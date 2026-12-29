@@ -1,30 +1,27 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
-  CheckCircle2, Repeat, NotebookPen, LayoutGrid, Clock, Network,
-  Settings, BarChart3, Trash2, Pin, ShieldCheck, type LucideIcon,
+  Repeat, NotebookPen, LayoutGrid, Network,
+  Settings, Trash2, Pin, ShieldCheck, type LucideIcon,
 } from "lucide-react";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { pageTitle, usePages } from "@/lib/pages";
 import { useMindMaps } from "@/lib/mindmaps";
 import { cn } from "@/lib/utils";
 
-export type NavGroup = "tasks" | "habits" | "notes" | "more";
+export type NavGroup = "habits" | "notes" | "mind-maps" | "more";
 
 /** Explicit route grouping for the mobile bottom bar. */
 export function navGroupFor(path: string): NavGroup {
   const under = (p: string) => path === p || path.startsWith(p + "/");
-  if (under("/tasks") || under("/starred") || under("/lists")) return "tasks";
   if (under("/habits")) return "habits";
   if (under("/notes")) return "notes";
+  if (under("/mind-maps")) return "mind-maps";
   return "more";
 }
 
-const moreItems: { title: string; url: "/vault" | "/plan" | "/mind-maps" | "/analytics" | "/trash" | "/settings"; icon: LucideIcon }[] = [
+const moreItems: { title: string; url: "/vault" | "/trash" | "/settings"; icon: LucideIcon }[] = [
   { title: "My Private Vault", url: "/vault", icon: ShieldCheck },
-  { title: "Analytics", url: "/analytics", icon: BarChart3 },
-  { title: "Plan Your Day", url: "/plan", icon: Clock },
-  { title: "Mind Maps", url: "/mind-maps", icon: Network },
   { title: "Recycle Bin", url: "/trash", icon: Trash2 },
   { title: "Settings", url: "/settings", icon: Settings },
 ];
@@ -77,9 +74,9 @@ export function MobileBottomNav() {
   }, []);
 
   const tabs = [
-    { key: "tasks" as const, label: "My Tasks", aria: "My Tasks", to: "/tasks" as const, icon: CheckCircle2 },
     { key: "habits" as const, label: "Habits", aria: "Habits & Routines", to: "/habits" as const, icon: Repeat },
     { key: "notes" as const, label: "Notes", aria: "Notes", to: "/notes" as const, icon: NotebookPen },
+    { key: "mind-maps" as const, label: "Mind Maps", aria: "Mind Maps", to: "/mind-maps" as const, icon: Network },
   ];
 
   return (

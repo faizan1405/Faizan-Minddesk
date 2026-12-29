@@ -1,11 +1,9 @@
 // User preferences: one validated JSON document per user (shared by server, preview adapter and UI).
 import { z } from "zod";
 
-export const START_PAGES = ["tasks", "starred", "notes", "plan", "mind-maps", "habits", "analytics"] as const;
+export const START_PAGES = ["habits", "notes", "mind-maps"] as const;
 export const START_PAGE_LABEL: Record<(typeof START_PAGES)[number], string> = {
-  tasks: "My Tasks", starred: "Starred", notes: "Notes", 
-  plan: "Plan Your Day", "mind-maps": "Mind Maps", habits: "Habits & Routines",
-  analytics: "Productivity Analytics",
+  habits: "Habits & Routines", notes: "Notes", "mind-maps": "Mind Maps",
 };
 
 export function isTimeZone(tz: string) {
@@ -21,20 +19,8 @@ const fields = {
   theme: z.enum(["dark", "light", "system"]),
   accent: z.enum(["gold", "blue", "emerald", "violet"]),
   time_zone: z.string().min(1).max(64).refine(isTimeZone, "Unknown time zone"),
-  clock: z.enum(["12", "24"]),
-  week_start: z.enum(["monday", "sunday"]),
-  task_sort: z.enum(["manual", "due", "newest"]),
-  show_completed: z.boolean(),
-  default_due: z.enum(["none", "today", "tomorrow"]),
-  focus_minutes: z.number().int().min(1).max(180),
-  short_break_minutes: z.number().int().min(1).max(60),
-  long_break_minutes: z.number().int().min(1).max(90),
-  auto_start: z.boolean(),
-  sound: z.boolean(),
-  volume: z.number().int().min(0).max(100),
   density: z.enum(["comfortable", "compact"]),
   start_page: z.enum(START_PAGES),
-  sidebar_tasks_open: z.boolean(),
   text_size: z.enum(["default", "large"]),
   reduce_motion: z.boolean(),
   high_contrast: z.boolean(),
@@ -43,10 +29,8 @@ const fields = {
 export type Settings = { [K in keyof typeof fields]: z.infer<(typeof fields)[K]> };
 
 export const DEFAULT_SETTINGS: Settings = {
-  theme: "dark", accent: "gold", time_zone: "Asia/Kolkata", clock: "12", week_start: "monday",
-  task_sort: "manual", show_completed: false, default_due: "none",
-  focus_minutes: 25, short_break_minutes: 5, long_break_minutes: 15, auto_start: false, sound: true, volume: 60,
-  density: "comfortable", start_page: "tasks", sidebar_tasks_open: false,
+  theme: "dark", accent: "gold", time_zone: "Asia/Kolkata",
+  density: "comfortable", start_page: "habits",
   text_size: "default", reduce_motion: false, high_contrast: false,
 };
 

@@ -12,18 +12,13 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as AuthRouteImport } from './routes/auth'
-import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated.analytics'
 import { Route as AuthenticatedHabitsRouteImport } from './routes/_authenticated.habits'
 import { Route as AuthenticatedMindMapsRouteImport } from './routes/_authenticated.mind-maps'
 import { Route as AuthenticatedNotesRouteImport } from './routes/_authenticated.notes'
-import { Route as AuthenticatedPlanRouteImport } from './routes/_authenticated.plan'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated.profile'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated.settings'
-import { Route as AuthenticatedStarredRouteImport } from './routes/_authenticated.starred'
-import { Route as AuthenticatedTasksRouteImport } from './routes/_authenticated.tasks'
 import { Route as AuthenticatedTrashRouteImport } from './routes/_authenticated.trash'
 import { Route as AuthenticatedVaultRouteImport } from './routes/_authenticated.vault'
-import { Route as ApiAnalyticsRouteImport } from './routes/api.analytics'
 import { Route as ApiHabitsRouteImport } from './routes/api.habits'
 import { Route as ApiHealthRouteImport } from './routes/api.health'
 import { Route as ApiImagesRouteImport } from './routes/api.images'
@@ -31,10 +26,7 @@ import { Route as ApiMindMapsRouteImport } from './routes/api.mind-maps'
 import { Route as ApiPagesRouteImport } from './routes/api.pages'
 import { Route as ApiRoutinesRouteImport } from './routes/api.routines'
 import { Route as ApiSettingsRouteImport } from './routes/api.settings'
-import { Route as ApiTaskListsRouteImport } from './routes/api.task-lists'
-import { Route as ApiTasksRouteImport } from './routes/api.tasks'
 import { Route as ApiTrashRouteImport } from './routes/api.trash'
-import { Route as AuthenticatedListsListIdRouteImport } from './routes/_authenticated.lists.$listId'
 import { Route as AuthenticatedMindMapsIndexRouteImport } from './routes/_authenticated.mind-maps.index'
 import { Route as AuthenticatedMindMapsMapIdRouteImport } from './routes/_authenticated.mind-maps.$mapId'
 import { Route as AuthenticatedNotesIndexRouteImport } from './routes/_authenticated.notes.index'
@@ -53,12 +45,7 @@ import { Route as ApiHabitsOrderRouteImport } from './routes/api.habits.order'
 import { Route as ApiImagesIdRouteImport } from './routes/api.images.$id'
 import { Route as ApiMindMapsIdRouteImport } from './routes/api.mind-maps.$id'
 import { Route as ApiPagesIdRouteImport } from './routes/api.pages.$id'
-import { Route as ApiPlanActivitiesRouteImport } from './routes/api.plan.activities'
-import { Route as ApiPlanCategoriesRouteImport } from './routes/api.plan.categories'
-import { Route as ApiPlanFocusSessionsRouteImport } from './routes/api.plan.focus-sessions'
 import { Route as ApiRoutinesIdRouteImport } from './routes/api.routines.$id'
-import { Route as ApiTaskListsIdRouteImport } from './routes/api.task-lists.$id'
-import { Route as ApiTasksIdRouteImport } from './routes/api.tasks.$id'
 import { Route as ApiTrashCleanupRouteImport } from './routes/api.trash.cleanup'
 import { Route as ApiTrashEmptyRouteImport } from './routes/api.trash.empty'
 import { Route as ApiTrashPermanentRouteImport } from './routes/api.trash.permanent'
@@ -68,15 +55,12 @@ import { Route as ApiVaultDocumentsRouteImport } from './routes/api.vault.docume
 import { Route as ApiVaultEntriesRouteImport } from './routes/api.vault.entries'
 import { Route as ApiVaultMetaRouteImport } from './routes/api.vault.meta'
 import { Route as ApiVaultPasswordRouteImport } from './routes/api.vault.password'
-import { Route as ApiPlanActivitiesIdRouteImport } from './routes/api.plan.activities.$id'
-import { Route as ApiPlanCategoriesIdRouteImport } from './routes/api.plan.categories.$id'
 import { Route as ApiVaultDocumentsIdRouteImport } from './routes/api.vault.documents.$id'
 import { Route as ApiVaultDocumentsUploadRouteImport } from './routes/api.vault.documents.upload'
 import { Route as ApiVaultEntriesIdRouteImport } from './routes/api.vault.entries.$id'
 import { Route as ApiHabitsIdCompletionsDateRouteImport } from './routes/api.habits.$id.completions.$date'
 import { Route as ApiVaultDocumentsAttachmentsIdRouteImport } from './routes/api.vault.documents.attachments.$id'
 import { Route as ApiVaultDocumentsFilesIdRouteImport } from './routes/api.vault.documents.files.$id'
-import { Route as ApiPlanActivitiesIdExceptionsDateRouteImport } from './routes/api.plan.activities.$id.exceptions.$date'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -91,11 +75,6 @@ const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
   getParentRoute: () => rootRouteImport,
-} as any)
-const AuthenticatedAnalyticsRoute = AuthenticatedAnalyticsRouteImport.update({
-  id: '/analytics',
-  path: '/analytics',
-  getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedHabitsRoute = AuthenticatedHabitsRouteImport.update({
   id: '/habits',
@@ -112,11 +91,6 @@ const AuthenticatedNotesRoute = AuthenticatedNotesRouteImport.update({
   path: '/notes',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedPlanRoute = AuthenticatedPlanRouteImport.update({
-  id: '/plan',
-  path: '/plan',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
 const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -125,16 +99,6 @@ const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedStarredRoute = AuthenticatedStarredRouteImport.update({
-  id: '/starred',
-  path: '/starred',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedTasksRoute = AuthenticatedTasksRouteImport.update({
-  id: '/tasks',
-  path: '/tasks',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedTrashRoute = AuthenticatedTrashRouteImport.update({
@@ -146,11 +110,6 @@ const AuthenticatedVaultRoute = AuthenticatedVaultRouteImport.update({
   id: '/vault',
   path: '/vault',
   getParentRoute: () => AuthenticatedRoute,
-} as any)
-const ApiAnalyticsRoute = ApiAnalyticsRouteImport.update({
-  id: '/api/analytics',
-  path: '/api/analytics',
-  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiHabitsRoute = ApiHabitsRouteImport.update({
   id: '/api/habits',
@@ -187,27 +146,11 @@ const ApiSettingsRoute = ApiSettingsRouteImport.update({
   path: '/api/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiTaskListsRoute = ApiTaskListsRouteImport.update({
-  id: '/api/task-lists',
-  path: '/api/task-lists',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiTasksRoute = ApiTasksRouteImport.update({
-  id: '/api/tasks',
-  path: '/api/tasks',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiTrashRoute = ApiTrashRouteImport.update({
   id: '/api/trash',
   path: '/api/trash',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedListsListIdRoute =
-  AuthenticatedListsListIdRouteImport.update({
-    id: '/lists/$listId',
-    path: '/lists/$listId',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
 const AuthenticatedMindMapsIndexRoute =
   AuthenticatedMindMapsIndexRouteImport.update({
     id: '/',
@@ -301,35 +244,10 @@ const ApiPagesIdRoute = ApiPagesIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => ApiPagesRoute,
 } as any)
-const ApiPlanActivitiesRoute = ApiPlanActivitiesRouteImport.update({
-  id: '/api/plan/activities',
-  path: '/api/plan/activities',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPlanCategoriesRoute = ApiPlanCategoriesRouteImport.update({
-  id: '/api/plan/categories',
-  path: '/api/plan/categories',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPlanFocusSessionsRoute = ApiPlanFocusSessionsRouteImport.update({
-  id: '/api/plan/focus-sessions',
-  path: '/api/plan/focus-sessions',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiRoutinesIdRoute = ApiRoutinesIdRouteImport.update({
   id: '/$id',
   path: '/$id',
   getParentRoute: () => ApiRoutinesRoute,
-} as any)
-const ApiTaskListsIdRoute = ApiTaskListsIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => ApiTaskListsRoute,
-} as any)
-const ApiTasksIdRoute = ApiTasksIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => ApiTasksRoute,
 } as any)
 const ApiTrashCleanupRoute = ApiTrashCleanupRouteImport.update({
   id: '/cleanup',
@@ -376,16 +294,6 @@ const ApiVaultPasswordRoute = ApiVaultPasswordRouteImport.update({
   path: '/api/vault/password',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPlanActivitiesIdRoute = ApiPlanActivitiesIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => ApiPlanActivitiesRoute,
-} as any)
-const ApiPlanCategoriesIdRoute = ApiPlanCategoriesIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => ApiPlanCategoriesRoute,
-} as any)
 const ApiVaultDocumentsIdRoute = ApiVaultDocumentsIdRouteImport.update({
   id: '/$id',
   path: '/$id',
@@ -419,28 +327,17 @@ const ApiVaultDocumentsFilesIdRoute =
     path: '/files/$id',
     getParentRoute: () => ApiVaultDocumentsRoute,
   } as any)
-const ApiPlanActivitiesIdExceptionsDateRoute =
-  ApiPlanActivitiesIdExceptionsDateRouteImport.update({
-    id: '/exceptions/$date',
-    path: '/exceptions/$date',
-    getParentRoute: () => ApiPlanActivitiesIdRoute,
-  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
-  '/analytics': typeof AuthenticatedAnalyticsRoute
   '/habits': typeof AuthenticatedHabitsRoute
   '/mind-maps': typeof AuthenticatedMindMapsRouteWithChildren
   '/notes': typeof AuthenticatedNotesRouteWithChildren
-  '/plan': typeof AuthenticatedPlanRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/settings': typeof AuthenticatedSettingsRoute
-  '/starred': typeof AuthenticatedStarredRoute
-  '/tasks': typeof AuthenticatedTasksRoute
   '/trash': typeof AuthenticatedTrashRoute
   '/vault': typeof AuthenticatedVaultRoute
-  '/api/analytics': typeof ApiAnalyticsRoute
   '/api/habits': typeof ApiHabitsRouteWithChildren
   '/api/health': typeof ApiHealthRoute
   '/api/images': typeof ApiImagesRouteWithChildren
@@ -448,10 +345,7 @@ export interface FileRoutesByFullPath {
   '/api/pages': typeof ApiPagesRouteWithChildren
   '/api/routines': typeof ApiRoutinesRouteWithChildren
   '/api/settings': typeof ApiSettingsRoute
-  '/api/task-lists': typeof ApiTaskListsRouteWithChildren
-  '/api/tasks': typeof ApiTasksRouteWithChildren
   '/api/trash': typeof ApiTrashRouteWithChildren
-  '/lists/$listId': typeof AuthenticatedListsListIdRoute
   '/mind-maps/$mapId': typeof AuthenticatedMindMapsMapIdRoute
   '/notes/$pageId': typeof AuthenticatedNotesPageIdRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
@@ -468,12 +362,7 @@ export interface FileRoutesByFullPath {
   '/api/images/$id': typeof ApiImagesIdRoute
   '/api/mind-maps/$id': typeof ApiMindMapsIdRoute
   '/api/pages/$id': typeof ApiPagesIdRoute
-  '/api/plan/activities': typeof ApiPlanActivitiesRouteWithChildren
-  '/api/plan/categories': typeof ApiPlanCategoriesRouteWithChildren
-  '/api/plan/focus-sessions': typeof ApiPlanFocusSessionsRoute
   '/api/routines/$id': typeof ApiRoutinesIdRoute
-  '/api/task-lists/$id': typeof ApiTaskListsIdRoute
-  '/api/tasks/$id': typeof ApiTasksIdRoute
   '/api/trash/cleanup': typeof ApiTrashCleanupRoute
   '/api/trash/empty': typeof ApiTrashEmptyRoute
   '/api/trash/permanent': typeof ApiTrashPermanentRoute
@@ -485,29 +374,21 @@ export interface FileRoutesByFullPath {
   '/api/vault/password': typeof ApiVaultPasswordRoute
   '/mind-maps/': typeof AuthenticatedMindMapsIndexRoute
   '/notes/': typeof AuthenticatedNotesIndexRoute
-  '/api/plan/activities/$id': typeof ApiPlanActivitiesIdRouteWithChildren
-  '/api/plan/categories/$id': typeof ApiPlanCategoriesIdRoute
   '/api/vault/documents/$id': typeof ApiVaultDocumentsIdRoute
   '/api/vault/documents/upload': typeof ApiVaultDocumentsUploadRoute
   '/api/vault/entries/$id': typeof ApiVaultEntriesIdRoute
   '/api/habits/$id/completions/$date': typeof ApiHabitsIdCompletionsDateRoute
   '/api/vault/documents/attachments/$id': typeof ApiVaultDocumentsAttachmentsIdRoute
   '/api/vault/documents/files/$id': typeof ApiVaultDocumentsFilesIdRoute
-  '/api/plan/activities/$id/exceptions/$date': typeof ApiPlanActivitiesIdExceptionsDateRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
-  '/analytics': typeof AuthenticatedAnalyticsRoute
   '/habits': typeof AuthenticatedHabitsRoute
-  '/plan': typeof AuthenticatedPlanRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/settings': typeof AuthenticatedSettingsRoute
-  '/starred': typeof AuthenticatedStarredRoute
-  '/tasks': typeof AuthenticatedTasksRoute
   '/trash': typeof AuthenticatedTrashRoute
   '/vault': typeof AuthenticatedVaultRoute
-  '/api/analytics': typeof ApiAnalyticsRoute
   '/api/habits': typeof ApiHabitsRouteWithChildren
   '/api/health': typeof ApiHealthRoute
   '/api/images': typeof ApiImagesRouteWithChildren
@@ -515,10 +396,7 @@ export interface FileRoutesByTo {
   '/api/pages': typeof ApiPagesRouteWithChildren
   '/api/routines': typeof ApiRoutinesRouteWithChildren
   '/api/settings': typeof ApiSettingsRoute
-  '/api/task-lists': typeof ApiTaskListsRouteWithChildren
-  '/api/tasks': typeof ApiTasksRouteWithChildren
   '/api/trash': typeof ApiTrashRouteWithChildren
-  '/lists/$listId': typeof AuthenticatedListsListIdRoute
   '/mind-maps/$mapId': typeof AuthenticatedMindMapsMapIdRoute
   '/notes/$pageId': typeof AuthenticatedNotesPageIdRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
@@ -535,12 +413,7 @@ export interface FileRoutesByTo {
   '/api/images/$id': typeof ApiImagesIdRoute
   '/api/mind-maps/$id': typeof ApiMindMapsIdRoute
   '/api/pages/$id': typeof ApiPagesIdRoute
-  '/api/plan/activities': typeof ApiPlanActivitiesRouteWithChildren
-  '/api/plan/categories': typeof ApiPlanCategoriesRouteWithChildren
-  '/api/plan/focus-sessions': typeof ApiPlanFocusSessionsRoute
   '/api/routines/$id': typeof ApiRoutinesIdRoute
-  '/api/task-lists/$id': typeof ApiTaskListsIdRoute
-  '/api/tasks/$id': typeof ApiTasksIdRoute
   '/api/trash/cleanup': typeof ApiTrashCleanupRoute
   '/api/trash/empty': typeof ApiTrashEmptyRoute
   '/api/trash/permanent': typeof ApiTrashPermanentRoute
@@ -552,33 +425,25 @@ export interface FileRoutesByTo {
   '/api/vault/password': typeof ApiVaultPasswordRoute
   '/mind-maps': typeof AuthenticatedMindMapsIndexRoute
   '/notes': typeof AuthenticatedNotesIndexRoute
-  '/api/plan/activities/$id': typeof ApiPlanActivitiesIdRouteWithChildren
-  '/api/plan/categories/$id': typeof ApiPlanCategoriesIdRoute
   '/api/vault/documents/$id': typeof ApiVaultDocumentsIdRoute
   '/api/vault/documents/upload': typeof ApiVaultDocumentsUploadRoute
   '/api/vault/entries/$id': typeof ApiVaultEntriesIdRoute
   '/api/habits/$id/completions/$date': typeof ApiHabitsIdCompletionsDateRoute
   '/api/vault/documents/attachments/$id': typeof ApiVaultDocumentsAttachmentsIdRoute
   '/api/vault/documents/files/$id': typeof ApiVaultDocumentsFilesIdRoute
-  '/api/plan/activities/$id/exceptions/$date': typeof ApiPlanActivitiesIdExceptionsDateRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/auth': typeof AuthRoute
-  '/_authenticated/analytics': typeof AuthenticatedAnalyticsRoute
   '/_authenticated/habits': typeof AuthenticatedHabitsRoute
   '/_authenticated/mind-maps': typeof AuthenticatedMindMapsRouteWithChildren
   '/_authenticated/notes': typeof AuthenticatedNotesRouteWithChildren
-  '/_authenticated/plan': typeof AuthenticatedPlanRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
-  '/_authenticated/starred': typeof AuthenticatedStarredRoute
-  '/_authenticated/tasks': typeof AuthenticatedTasksRoute
   '/_authenticated/trash': typeof AuthenticatedTrashRoute
   '/_authenticated/vault': typeof AuthenticatedVaultRoute
-  '/api/analytics': typeof ApiAnalyticsRoute
   '/api/habits': typeof ApiHabitsRouteWithChildren
   '/api/health': typeof ApiHealthRoute
   '/api/images': typeof ApiImagesRouteWithChildren
@@ -586,10 +451,7 @@ export interface FileRoutesById {
   '/api/pages': typeof ApiPagesRouteWithChildren
   '/api/routines': typeof ApiRoutinesRouteWithChildren
   '/api/settings': typeof ApiSettingsRoute
-  '/api/task-lists': typeof ApiTaskListsRouteWithChildren
-  '/api/tasks': typeof ApiTasksRouteWithChildren
   '/api/trash': typeof ApiTrashRouteWithChildren
-  '/_authenticated/lists/$listId': typeof AuthenticatedListsListIdRoute
   '/_authenticated/mind-maps/$mapId': typeof AuthenticatedMindMapsMapIdRoute
   '/_authenticated/notes/$pageId': typeof AuthenticatedNotesPageIdRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
@@ -606,12 +468,7 @@ export interface FileRoutesById {
   '/api/images/$id': typeof ApiImagesIdRoute
   '/api/mind-maps/$id': typeof ApiMindMapsIdRoute
   '/api/pages/$id': typeof ApiPagesIdRoute
-  '/api/plan/activities': typeof ApiPlanActivitiesRouteWithChildren
-  '/api/plan/categories': typeof ApiPlanCategoriesRouteWithChildren
-  '/api/plan/focus-sessions': typeof ApiPlanFocusSessionsRoute
   '/api/routines/$id': typeof ApiRoutinesIdRoute
-  '/api/task-lists/$id': typeof ApiTaskListsIdRoute
-  '/api/tasks/$id': typeof ApiTasksIdRoute
   '/api/trash/cleanup': typeof ApiTrashCleanupRoute
   '/api/trash/empty': typeof ApiTrashEmptyRoute
   '/api/trash/permanent': typeof ApiTrashPermanentRoute
@@ -623,33 +480,25 @@ export interface FileRoutesById {
   '/api/vault/password': typeof ApiVaultPasswordRoute
   '/_authenticated/mind-maps/': typeof AuthenticatedMindMapsIndexRoute
   '/_authenticated/notes/': typeof AuthenticatedNotesIndexRoute
-  '/api/plan/activities/$id': typeof ApiPlanActivitiesIdRouteWithChildren
-  '/api/plan/categories/$id': typeof ApiPlanCategoriesIdRoute
   '/api/vault/documents/$id': typeof ApiVaultDocumentsIdRoute
   '/api/vault/documents/upload': typeof ApiVaultDocumentsUploadRoute
   '/api/vault/entries/$id': typeof ApiVaultEntriesIdRoute
   '/api/habits/$id/completions/$date': typeof ApiHabitsIdCompletionsDateRoute
   '/api/vault/documents/attachments/$id': typeof ApiVaultDocumentsAttachmentsIdRoute
   '/api/vault/documents/files/$id': typeof ApiVaultDocumentsFilesIdRoute
-  '/api/plan/activities/$id/exceptions/$date': typeof ApiPlanActivitiesIdExceptionsDateRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/auth'
-    | '/analytics'
     | '/habits'
     | '/mind-maps'
     | '/notes'
-    | '/plan'
     | '/profile'
     | '/settings'
-    | '/starred'
-    | '/tasks'
     | '/trash'
     | '/vault'
-    | '/api/analytics'
     | '/api/habits'
     | '/api/health'
     | '/api/images'
@@ -657,10 +506,7 @@ export interface FileRouteTypes {
     | '/api/pages'
     | '/api/routines'
     | '/api/settings'
-    | '/api/task-lists'
-    | '/api/tasks'
     | '/api/trash'
-    | '/lists/$listId'
     | '/mind-maps/$mapId'
     | '/notes/$pageId'
     | '/api/auth/login'
@@ -677,12 +523,7 @@ export interface FileRouteTypes {
     | '/api/images/$id'
     | '/api/mind-maps/$id'
     | '/api/pages/$id'
-    | '/api/plan/activities'
-    | '/api/plan/categories'
-    | '/api/plan/focus-sessions'
     | '/api/routines/$id'
-    | '/api/task-lists/$id'
-    | '/api/tasks/$id'
     | '/api/trash/cleanup'
     | '/api/trash/empty'
     | '/api/trash/permanent'
@@ -694,29 +535,21 @@ export interface FileRouteTypes {
     | '/api/vault/password'
     | '/mind-maps/'
     | '/notes/'
-    | '/api/plan/activities/$id'
-    | '/api/plan/categories/$id'
     | '/api/vault/documents/$id'
     | '/api/vault/documents/upload'
     | '/api/vault/entries/$id'
     | '/api/habits/$id/completions/$date'
     | '/api/vault/documents/attachments/$id'
     | '/api/vault/documents/files/$id'
-    | '/api/plan/activities/$id/exceptions/$date'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/auth'
-    | '/analytics'
     | '/habits'
-    | '/plan'
     | '/profile'
     | '/settings'
-    | '/starred'
-    | '/tasks'
     | '/trash'
     | '/vault'
-    | '/api/analytics'
     | '/api/habits'
     | '/api/health'
     | '/api/images'
@@ -724,10 +557,7 @@ export interface FileRouteTypes {
     | '/api/pages'
     | '/api/routines'
     | '/api/settings'
-    | '/api/task-lists'
-    | '/api/tasks'
     | '/api/trash'
-    | '/lists/$listId'
     | '/mind-maps/$mapId'
     | '/notes/$pageId'
     | '/api/auth/login'
@@ -744,12 +574,7 @@ export interface FileRouteTypes {
     | '/api/images/$id'
     | '/api/mind-maps/$id'
     | '/api/pages/$id'
-    | '/api/plan/activities'
-    | '/api/plan/categories'
-    | '/api/plan/focus-sessions'
     | '/api/routines/$id'
-    | '/api/task-lists/$id'
-    | '/api/tasks/$id'
     | '/api/trash/cleanup'
     | '/api/trash/empty'
     | '/api/trash/permanent'
@@ -761,32 +586,24 @@ export interface FileRouteTypes {
     | '/api/vault/password'
     | '/mind-maps'
     | '/notes'
-    | '/api/plan/activities/$id'
-    | '/api/plan/categories/$id'
     | '/api/vault/documents/$id'
     | '/api/vault/documents/upload'
     | '/api/vault/entries/$id'
     | '/api/habits/$id/completions/$date'
     | '/api/vault/documents/attachments/$id'
     | '/api/vault/documents/files/$id'
-    | '/api/plan/activities/$id/exceptions/$date'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
     | '/auth'
-    | '/_authenticated/analytics'
     | '/_authenticated/habits'
     | '/_authenticated/mind-maps'
     | '/_authenticated/notes'
-    | '/_authenticated/plan'
     | '/_authenticated/profile'
     | '/_authenticated/settings'
-    | '/_authenticated/starred'
-    | '/_authenticated/tasks'
     | '/_authenticated/trash'
     | '/_authenticated/vault'
-    | '/api/analytics'
     | '/api/habits'
     | '/api/health'
     | '/api/images'
@@ -794,10 +611,7 @@ export interface FileRouteTypes {
     | '/api/pages'
     | '/api/routines'
     | '/api/settings'
-    | '/api/task-lists'
-    | '/api/tasks'
     | '/api/trash'
-    | '/_authenticated/lists/$listId'
     | '/_authenticated/mind-maps/$mapId'
     | '/_authenticated/notes/$pageId'
     | '/api/auth/login'
@@ -814,12 +628,7 @@ export interface FileRouteTypes {
     | '/api/images/$id'
     | '/api/mind-maps/$id'
     | '/api/pages/$id'
-    | '/api/plan/activities'
-    | '/api/plan/categories'
-    | '/api/plan/focus-sessions'
     | '/api/routines/$id'
-    | '/api/task-lists/$id'
-    | '/api/tasks/$id'
     | '/api/trash/cleanup'
     | '/api/trash/empty'
     | '/api/trash/permanent'
@@ -831,22 +640,18 @@ export interface FileRouteTypes {
     | '/api/vault/password'
     | '/_authenticated/mind-maps/'
     | '/_authenticated/notes/'
-    | '/api/plan/activities/$id'
-    | '/api/plan/categories/$id'
     | '/api/vault/documents/$id'
     | '/api/vault/documents/upload'
     | '/api/vault/entries/$id'
     | '/api/habits/$id/completions/$date'
     | '/api/vault/documents/attachments/$id'
     | '/api/vault/documents/files/$id'
-    | '/api/plan/activities/$id/exceptions/$date'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   AuthRoute: typeof AuthRoute
-  ApiAnalyticsRoute: typeof ApiAnalyticsRoute
   ApiHabitsRoute: typeof ApiHabitsRouteWithChildren
   ApiHealthRoute: typeof ApiHealthRoute
   ApiImagesRoute: typeof ApiImagesRouteWithChildren
@@ -854,8 +659,6 @@ export interface RootRouteChildren {
   ApiPagesRoute: typeof ApiPagesRouteWithChildren
   ApiRoutinesRoute: typeof ApiRoutinesRouteWithChildren
   ApiSettingsRoute: typeof ApiSettingsRoute
-  ApiTaskListsRoute: typeof ApiTaskListsRouteWithChildren
-  ApiTasksRoute: typeof ApiTasksRouteWithChildren
   ApiTrashRoute: typeof ApiTrashRouteWithChildren
   ApiAuthLoginRoute: typeof ApiAuthLoginRoute
   ApiAuthLogoutRoute: typeof ApiAuthLogoutRoute
@@ -866,9 +669,6 @@ export interface RootRouteChildren {
   ApiDataDeleteRoute: typeof ApiDataDeleteRoute
   ApiDataExportRoute: typeof ApiDataExportRoute
   ApiDataSummaryRoute: typeof ApiDataSummaryRoute
-  ApiPlanActivitiesRoute: typeof ApiPlanActivitiesRouteWithChildren
-  ApiPlanCategoriesRoute: typeof ApiPlanCategoriesRouteWithChildren
-  ApiPlanFocusSessionsRoute: typeof ApiPlanFocusSessionsRoute
   ApiVaultDocumentsRoute: typeof ApiVaultDocumentsRouteWithChildren
   ApiVaultEntriesRoute: typeof ApiVaultEntriesRouteWithChildren
   ApiVaultMetaRoute: typeof ApiVaultMetaRoute
@@ -898,13 +698,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/analytics': {
-      id: '/_authenticated/analytics'
-      path: '/analytics'
-      fullPath: '/analytics'
-      preLoaderRoute: typeof AuthenticatedAnalyticsRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
     '/_authenticated/habits': {
       id: '/_authenticated/habits'
       path: '/habits'
@@ -926,13 +719,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedNotesRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/plan': {
-      id: '/_authenticated/plan'
-      path: '/plan'
-      fullPath: '/plan'
-      preLoaderRoute: typeof AuthenticatedPlanRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
     '/_authenticated/profile': {
       id: '/_authenticated/profile'
       path: '/profile'
@@ -945,20 +731,6 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof AuthenticatedSettingsRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/starred': {
-      id: '/_authenticated/starred'
-      path: '/starred'
-      fullPath: '/starred'
-      preLoaderRoute: typeof AuthenticatedStarredRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/tasks': {
-      id: '/_authenticated/tasks'
-      path: '/tasks'
-      fullPath: '/tasks'
-      preLoaderRoute: typeof AuthenticatedTasksRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/trash': {
@@ -974,13 +746,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/vault'
       preLoaderRoute: typeof AuthenticatedVaultRouteImport
       parentRoute: typeof AuthenticatedRoute
-    }
-    '/api/analytics': {
-      id: '/api/analytics'
-      path: '/api/analytics'
-      fullPath: '/api/analytics'
-      preLoaderRoute: typeof ApiAnalyticsRouteImport
-      parentRoute: typeof rootRouteImport
     }
     '/api/habits': {
       id: '/api/habits'
@@ -1031,33 +796,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/task-lists': {
-      id: '/api/task-lists'
-      path: '/api/task-lists'
-      fullPath: '/api/task-lists'
-      preLoaderRoute: typeof ApiTaskListsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/tasks': {
-      id: '/api/tasks'
-      path: '/api/tasks'
-      fullPath: '/api/tasks'
-      preLoaderRoute: typeof ApiTasksRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/trash': {
       id: '/api/trash'
       path: '/api/trash'
       fullPath: '/api/trash'
       preLoaderRoute: typeof ApiTrashRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/lists/$listId': {
-      id: '/_authenticated/lists/$listId'
-      path: '/lists/$listId'
-      fullPath: '/lists/$listId'
-      preLoaderRoute: typeof AuthenticatedListsListIdRouteImport
-      parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/mind-maps/': {
       id: '/_authenticated/mind-maps/'
@@ -1185,47 +929,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPagesIdRouteImport
       parentRoute: typeof ApiPagesRoute
     }
-    '/api/plan/activities': {
-      id: '/api/plan/activities'
-      path: '/api/plan/activities'
-      fullPath: '/api/plan/activities'
-      preLoaderRoute: typeof ApiPlanActivitiesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/plan/categories': {
-      id: '/api/plan/categories'
-      path: '/api/plan/categories'
-      fullPath: '/api/plan/categories'
-      preLoaderRoute: typeof ApiPlanCategoriesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/plan/focus-sessions': {
-      id: '/api/plan/focus-sessions'
-      path: '/api/plan/focus-sessions'
-      fullPath: '/api/plan/focus-sessions'
-      preLoaderRoute: typeof ApiPlanFocusSessionsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/routines/$id': {
       id: '/api/routines/$id'
       path: '/$id'
       fullPath: '/api/routines/$id'
       preLoaderRoute: typeof ApiRoutinesIdRouteImport
       parentRoute: typeof ApiRoutinesRoute
-    }
-    '/api/task-lists/$id': {
-      id: '/api/task-lists/$id'
-      path: '/$id'
-      fullPath: '/api/task-lists/$id'
-      preLoaderRoute: typeof ApiTaskListsIdRouteImport
-      parentRoute: typeof ApiTaskListsRoute
-    }
-    '/api/tasks/$id': {
-      id: '/api/tasks/$id'
-      path: '/$id'
-      fullPath: '/api/tasks/$id'
-      preLoaderRoute: typeof ApiTasksIdRouteImport
-      parentRoute: typeof ApiTasksRoute
     }
     '/api/trash/cleanup': {
       id: '/api/trash/cleanup'
@@ -1290,20 +999,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiVaultPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/plan/activities/$id': {
-      id: '/api/plan/activities/$id'
-      path: '/$id'
-      fullPath: '/api/plan/activities/$id'
-      preLoaderRoute: typeof ApiPlanActivitiesIdRouteImport
-      parentRoute: typeof ApiPlanActivitiesRoute
-    }
-    '/api/plan/categories/$id': {
-      id: '/api/plan/categories/$id'
-      path: '/$id'
-      fullPath: '/api/plan/categories/$id'
-      preLoaderRoute: typeof ApiPlanCategoriesIdRouteImport
-      parentRoute: typeof ApiPlanCategoriesRoute
-    }
     '/api/vault/documents/$id': {
       id: '/api/vault/documents/$id'
       path: '/$id'
@@ -1346,13 +1041,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiVaultDocumentsFilesIdRouteImport
       parentRoute: typeof ApiVaultDocumentsRoute
     }
-    '/api/plan/activities/$id/exceptions/$date': {
-      id: '/api/plan/activities/$id/exceptions/$date'
-      path: '/exceptions/$date'
-      fullPath: '/api/plan/activities/$id/exceptions/$date'
-      preLoaderRoute: typeof ApiPlanActivitiesIdExceptionsDateRouteImport
-      parentRoute: typeof ApiPlanActivitiesIdRoute
-    }
   }
 }
 
@@ -1385,33 +1073,23 @@ const AuthenticatedNotesRouteWithChildren =
   AuthenticatedNotesRoute._addFileChildren(AuthenticatedNotesRouteChildren)
 
 interface AuthenticatedRouteChildren {
-  AuthenticatedAnalyticsRoute: typeof AuthenticatedAnalyticsRoute
   AuthenticatedHabitsRoute: typeof AuthenticatedHabitsRoute
   AuthenticatedMindMapsRoute: typeof AuthenticatedMindMapsRouteWithChildren
   AuthenticatedNotesRoute: typeof AuthenticatedNotesRouteWithChildren
-  AuthenticatedPlanRoute: typeof AuthenticatedPlanRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
-  AuthenticatedStarredRoute: typeof AuthenticatedStarredRoute
-  AuthenticatedTasksRoute: typeof AuthenticatedTasksRoute
   AuthenticatedTrashRoute: typeof AuthenticatedTrashRoute
   AuthenticatedVaultRoute: typeof AuthenticatedVaultRoute
-  AuthenticatedListsListIdRoute: typeof AuthenticatedListsListIdRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
-  AuthenticatedAnalyticsRoute: AuthenticatedAnalyticsRoute,
   AuthenticatedHabitsRoute: AuthenticatedHabitsRoute,
   AuthenticatedMindMapsRoute: AuthenticatedMindMapsRouteWithChildren,
   AuthenticatedNotesRoute: AuthenticatedNotesRouteWithChildren,
-  AuthenticatedPlanRoute: AuthenticatedPlanRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
-  AuthenticatedStarredRoute: AuthenticatedStarredRoute,
-  AuthenticatedTasksRoute: AuthenticatedTasksRoute,
   AuthenticatedTrashRoute: AuthenticatedTrashRoute,
   AuthenticatedVaultRoute: AuthenticatedVaultRoute,
-  AuthenticatedListsListIdRoute: AuthenticatedListsListIdRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
@@ -1492,30 +1170,6 @@ const ApiRoutinesRouteWithChildren = ApiRoutinesRoute._addFileChildren(
   ApiRoutinesRouteChildren,
 )
 
-interface ApiTaskListsRouteChildren {
-  ApiTaskListsIdRoute: typeof ApiTaskListsIdRoute
-}
-
-const ApiTaskListsRouteChildren: ApiTaskListsRouteChildren = {
-  ApiTaskListsIdRoute: ApiTaskListsIdRoute,
-}
-
-const ApiTaskListsRouteWithChildren = ApiTaskListsRoute._addFileChildren(
-  ApiTaskListsRouteChildren,
-)
-
-interface ApiTasksRouteChildren {
-  ApiTasksIdRoute: typeof ApiTasksIdRoute
-}
-
-const ApiTasksRouteChildren: ApiTasksRouteChildren = {
-  ApiTasksIdRoute: ApiTasksIdRoute,
-}
-
-const ApiTasksRouteWithChildren = ApiTasksRoute._addFileChildren(
-  ApiTasksRouteChildren,
-)
-
 interface ApiTrashRouteChildren {
   ApiTrashCleanupRoute: typeof ApiTrashCleanupRoute
   ApiTrashEmptyRoute: typeof ApiTrashEmptyRoute
@@ -1535,40 +1189,6 @@ const ApiTrashRouteChildren: ApiTrashRouteChildren = {
 const ApiTrashRouteWithChildren = ApiTrashRoute._addFileChildren(
   ApiTrashRouteChildren,
 )
-
-interface ApiPlanActivitiesIdRouteChildren {
-  ApiPlanActivitiesIdExceptionsDateRoute: typeof ApiPlanActivitiesIdExceptionsDateRoute
-}
-
-const ApiPlanActivitiesIdRouteChildren: ApiPlanActivitiesIdRouteChildren = {
-  ApiPlanActivitiesIdExceptionsDateRoute:
-    ApiPlanActivitiesIdExceptionsDateRoute,
-}
-
-const ApiPlanActivitiesIdRouteWithChildren =
-  ApiPlanActivitiesIdRoute._addFileChildren(ApiPlanActivitiesIdRouteChildren)
-
-interface ApiPlanActivitiesRouteChildren {
-  ApiPlanActivitiesIdRoute: typeof ApiPlanActivitiesIdRouteWithChildren
-}
-
-const ApiPlanActivitiesRouteChildren: ApiPlanActivitiesRouteChildren = {
-  ApiPlanActivitiesIdRoute: ApiPlanActivitiesIdRouteWithChildren,
-}
-
-const ApiPlanActivitiesRouteWithChildren =
-  ApiPlanActivitiesRoute._addFileChildren(ApiPlanActivitiesRouteChildren)
-
-interface ApiPlanCategoriesRouteChildren {
-  ApiPlanCategoriesIdRoute: typeof ApiPlanCategoriesIdRoute
-}
-
-const ApiPlanCategoriesRouteChildren: ApiPlanCategoriesRouteChildren = {
-  ApiPlanCategoriesIdRoute: ApiPlanCategoriesIdRoute,
-}
-
-const ApiPlanCategoriesRouteWithChildren =
-  ApiPlanCategoriesRoute._addFileChildren(ApiPlanCategoriesRouteChildren)
 
 interface ApiVaultDocumentsRouteChildren {
   ApiVaultDocumentsIdRoute: typeof ApiVaultDocumentsIdRoute
@@ -1603,7 +1223,6 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   AuthRoute: AuthRoute,
-  ApiAnalyticsRoute: ApiAnalyticsRoute,
   ApiHabitsRoute: ApiHabitsRouteWithChildren,
   ApiHealthRoute: ApiHealthRoute,
   ApiImagesRoute: ApiImagesRouteWithChildren,
@@ -1611,8 +1230,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPagesRoute: ApiPagesRouteWithChildren,
   ApiRoutinesRoute: ApiRoutinesRouteWithChildren,
   ApiSettingsRoute: ApiSettingsRoute,
-  ApiTaskListsRoute: ApiTaskListsRouteWithChildren,
-  ApiTasksRoute: ApiTasksRouteWithChildren,
   ApiTrashRoute: ApiTrashRouteWithChildren,
   ApiAuthLoginRoute: ApiAuthLoginRoute,
   ApiAuthLogoutRoute: ApiAuthLogoutRoute,
@@ -1623,9 +1240,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiDataDeleteRoute: ApiDataDeleteRoute,
   ApiDataExportRoute: ApiDataExportRoute,
   ApiDataSummaryRoute: ApiDataSummaryRoute,
-  ApiPlanActivitiesRoute: ApiPlanActivitiesRouteWithChildren,
-  ApiPlanCategoriesRoute: ApiPlanCategoriesRouteWithChildren,
-  ApiPlanFocusSessionsRoute: ApiPlanFocusSessionsRoute,
   ApiVaultDocumentsRoute: ApiVaultDocumentsRouteWithChildren,
   ApiVaultEntriesRoute: ApiVaultEntriesRouteWithChildren,
   ApiVaultMetaRoute: ApiVaultMetaRoute,

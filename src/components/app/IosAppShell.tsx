@@ -59,7 +59,7 @@ function ActiveIosAppShell() {
   // Load the code of the main tabs ahead of time, so switching tabs is instant.
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      for (const to of ["/tasks", "/habits", "/notes", "/plan"] as const) {
+      for (const to of ["/habits", "/notes", "/mind-maps"] as const) {
         void router.preloadRoute({ to }).catch(() => {});
       }
     }, 1500);

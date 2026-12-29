@@ -7,10 +7,10 @@ import type { Settings } from "@/lib/settings-shared";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "MindDesk — My Tasks" },
-      { name: "description", content: "Organize your tasks, lists and subtasks in MindDesk." },
-      { property: "og:title", content: "MindDesk — My Tasks" },
-      { property: "og:description", content: "Organize your tasks, lists and subtasks in MindDesk." },
+      { title: "MindDesk" },
+      { name: "description", content: "Habits, notes and mind maps in MindDesk." },
+      { property: "og:title", content: "MindDesk" },
+      { property: "og:description", content: "Habits, notes and mind maps in MindDesk." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -19,8 +19,7 @@ export const Route = createFileRoute("/")({
 });
 
 const TARGET = {
-  tasks: "/tasks", starred: "/starred", notes: "/notes",   plan: "/plan", "mind-maps": "/mind-maps", habits: "/habits",
-  analytics: "/analytics",
+  habits: "/habits", notes: "/notes", "mind-maps": "/mind-maps",
 } as const satisfies Record<Settings["start_page"], string>;
 
 /** Opening the app at "/" goes to the start page chosen in Settings; direct links are never redirected. */
@@ -34,5 +33,5 @@ function StartPage() {
       </div>
     );
   }
-  return <Navigate to={TARGET[settings.data?.start_page ?? "tasks"]} replace />;
+  return <Navigate to={TARGET[settings.data?.start_page ?? "habits"]} replace />;
 }

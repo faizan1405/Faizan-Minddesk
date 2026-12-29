@@ -4,8 +4,6 @@ import { toast } from "sonner";
 import { api } from "@/lib/api-client";
 import { DEFAULT_SETTINGS, type Settings } from "@/lib/settings-shared";
 import { applyAppearance, setRuntimePrefs } from "@/lib/prefs-runtime";
-import { addDaysKey } from "@/lib/plan-shared";
-import { todayIn } from "@/lib/habits-shared";
 
 export const settingsKey = ["settings"] as const;
 
@@ -56,40 +54,4 @@ export function useApplySettings(s: Settings) {
     mq.addEventListener("change", on);
     return () => mq.removeEventListener("change", on);
   }, [theme, accent, density, text_size, reduce_motion, high_contrast]);
-}
-
-/** Due date a brand-new task starts with, per Settings. */
-export function defaultDueFor(s: Settings): string | null {
-  if (s.default_due === "none") return null;
-  const today = todayIn();
-  return s.default_due === "today" ? today : addDaysKey(today, 1);
-}
-
-/** Short completion chime generated in the browser (no audio files or services). */
-export function playChime(volume: number) {
-  try {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctx) return false;
-    const ctx = new Ctx();
-    const gain = ctx.createGain();
-    gain.connect(ctx.destination);
-    const v = Math.max(0, Math.min(1, volume / 100)) * 0.4;
-    [880, 1320].forEach((f, i) => {
-      const o = ctx.createOscillator();
-      o.type = "sine";
-      o.frequency.value = f;
-      const g = ctx.createGain();
-      const t0 = ctx.currentTime + i * 0.18;
-      g.gain.setValueAtTime(0, t0);
-      g.gain.linearRampToValueAtTime(v, t0 + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.6);
-      o.connect(g).connect(gain);
-      o.start(t0);
-      o.stop(t0 + 0.65);
-    });
-    setTimeout(() => void ctx.close(), 1200);
-    return ctx.state !== "suspended";
-  } catch {
-    return false;
-  }
 }

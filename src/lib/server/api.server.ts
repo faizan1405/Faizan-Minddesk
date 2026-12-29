@@ -209,31 +209,6 @@ export async function requireUser(request: Request) {
 }
 
 // ---------- DTOs (shape consumed by the frontend) ----------
-const iso = (d: Date | null) => (d ? d.toISOString() : null);
-export const listDto = (l: DbList) => ({
-  id: l.id,
-  user_id: l.userId,
-  title: l.title,
-  position: l.position,
-  created_at: l.createdAt.toISOString(),
-  updated_at: l.updatedAt.toISOString(),
-});
-export const taskDto = (t: DbTask) => ({
-  id: t.id,
-  user_id: t.userId,
-  list_id: t.listId,
-  parent_id: t.parentId,
-  title: t.title,
-  description: t.description,
-  completed: t.completed,
-  completed_at: iso(t.completedAt),
-  starred: t.starred,
-  due_date: t.dueDate ? t.dueDate.toISOString().slice(0, 10) : null,
-  recurrence_rule: t.recurrenceRule,
-  position: t.position,
-  created_at: t.createdAt.toISOString(),
-  updated_at: t.updatedAt.toISOString(),
-});
 export const userDto = (u: {
   id: string;
   email: string;
@@ -245,9 +220,6 @@ export const userDto = (u: {
   display_name: u.displayName ?? null,
   created_at: u.createdAt?.toISOString() ?? null,
 });
-export const toDate = (d: string | null | undefined) =>
-  d ? new Date(`${d}T00:00:00.000Z`) : d === null ? null : undefined;
-
 /** Drop undefined keys so partial updates only touch provided fields. */
 export function defined<T extends object>(o: T) {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as {
@@ -281,101 +253,6 @@ export const pageMetaSelect = {
   updatedAt: true,
   deletedAt: true,
 } as const;
-
-// ---------- plan your day ----------
-import { z } from "zod";
-export const EVENT_COLORS = ["blue", "green", "amber", "red", "violet", "teal", "gray"] as const;
-import type {
-  FocusSession as DbFocus,
-  PlanActivity as DbAct,
-  PlanActivityException as DbEx,
-  PlanCategory as DbCat,
-} from "@prisma/client";
-const dkey = (d: Date) => d.toISOString().slice(0, 10);
-export const planCategoryDto = (c: DbCat) => ({
-  id: c.id,
-  name: c.name,
-  color: c.color,
-  position: c.position,
-  is_default: c.isDefault,
-});
-export const planActivityDto = (a: DbAct & { exceptions: DbEx[] }) => ({
-  id: a.id,
-  category_id: a.categoryId,
-  title: a.title,
-  description: a.description,
-  start_date: dkey(a.startDate),
-  end_date: a.endDate ? dkey(a.endDate) : null,
-  start_minute: a.startMinute,
-  end_minute: a.endMinute,
-  repeat_days: a.repeatDays,
-  routine_type: a.routineType === "flexible" ? "flexible" : "fixed",
-  exceptions: a.exceptions.map((e) => ({
-    date: dkey(e.date),
-    cancelled: e.cancelled,
-    start_minute: e.startMinute,
-    end_minute: e.endMinute,
-  })),
-  created_at: a.createdAt.toISOString(),
-  updated_at: a.updatedAt.toISOString(),
-});
-export const focusDto = (f: DbFocus) => ({
-  id: f.id,
-  activity_id: f.activityId,
-  title: f.title,
-  date: dkey(f.date),
-  planned_minutes: f.plannedMinutes,
-  focused_seconds: f.focusedSeconds,
-  completed: f.completed,
-  started_at: f.startedAt.toISOString(),
-  ended_at: f.endedAt.toISOString(),
-});
-export const PLAN_COLORS = EVENT_COLORS;
-export const DateKey = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/)
-  .refine((s) => !isNaN(Date.parse(`${s}T00:00:00Z`)), "Invalid date");
-const minuteStart = z.number().int().min(0).max(1439);
-const minuteEnd = z.number().int().min(1).max(1440);
-export const ActivityInput = z.object({
-  category_id: z.string().uuid().nullable(),
-  title: z.string().trim().min(1).max(200),
-  description: z.string().max(5000).nullable().optional(),
-  start_date: DateKey,
-  end_date: DateKey.nullable().optional(),
-  start_minute: minuteStart,
-  end_minute: minuteEnd,
-  repeat_days: z.number().int().min(0).max(127),
-  routine_type: z.enum(["fixed", "flexible"]),
-});
-export const ExceptionInput = z.object({
-  cancelled: z.boolean(),
-  start_minute: minuteStart.nullable().optional(),
-  end_minute: minuteEnd.nullable().optional(),
-});
-/** Validate an activity body (including category ownership) and convert to Prisma data. */
-export async function activityData(raw: unknown, userId: string) {
-  const b = ActivityInput.parse(raw);
-  if (b.start_minute === b.end_minute % 1440 && b.end_minute !== 1440)
-    throw new ApiError(400, "End time must differ from the start time");
-  if (b.end_date && b.end_date < b.start_date)
-    throw new ApiError(400, "Repeat end date is before the start date");
-  if (b.category_id) {
-    const c = await db().planCategory.findFirst({ where: { id: b.category_id, userId } });
-    if (!c) throw new ApiError(404, "Category not found");
-  }
-  return {
-    categoryId: b.category_id,
-    title: b.title,
-    description: b.description?.trim() || null,
-    startDate: new Date(`${b.start_date}T00:00:00Z`),
-    endDate: b.repeat_days && b.end_date ? new Date(`${b.end_date}T00:00:00Z`) : null,
-    startMinute: b.start_minute,
-    endMinute: b.end_minute,
-    repeatDays: b.repeat_days,
-    routineType: b.routine_type,
-  };
-}
 
 // ---------- mind maps ----------
 import type { MindMap as DbMap } from "@prisma/client";

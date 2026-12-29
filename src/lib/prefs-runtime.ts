@@ -1,19 +1,15 @@
 // Browser-side runtime copy of the signed-in user's display preferences.
 // The authoritative copy lives on the server (user_settings); this module only lets plain
-// helper functions (time formatting, week start, "today") read the current values.
+// helper functions ("today" in the chosen time zone) read the current values.
 import { DEFAULT_SETTINGS, type Settings } from "@/lib/settings-shared";
 import { setIosThemeColor } from "@/lib/ios-app";
 
-export const prefs: { timeZone: string; clock: "12" | "24"; weekStart: 0 | 1 } = {
+export const prefs: { timeZone: string } = {
   timeZone: DEFAULT_SETTINGS.time_zone,
-  clock: DEFAULT_SETTINGS.clock,
-  weekStart: 1,
 };
 
 export function setRuntimePrefs(s: Settings) {
   prefs.timeZone = s.time_zone;
-  prefs.clock = s.clock;
-  prefs.weekStart = s.week_start === "sunday" ? 0 : 1;
 }
 
 /** Cached appearance (theme etc.) — only to avoid a wrong-theme flash before the server answers. */

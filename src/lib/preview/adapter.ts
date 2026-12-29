@@ -1,6 +1,6 @@
 // DEVELOPMENT-ONLY in-memory API used by Preview Mode (see src/lib/api-client.ts).
 // Never imported by production builds. Data lives in memory and resets on page reload.
-// It starts empty (except the default planner categories, which every real account also gets).
+// It starts empty.
 import { DocSchema, newDoc } from "@/lib/mindmap-doc";
 import {
   HabitInput,
@@ -14,8 +14,6 @@ import {
 } from "@/lib/habits-shared";
 import { emptyContent } from "@/lib/page-content";
 import { DisplayName, SettingsPatch, parseSettings, type Settings } from "@/lib/settings-shared";
-import { DEFAULT_PLAN_CATEGORIES, activityInRange, type PlanActivity } from "@/lib/plan-shared";
-import { calculateProductivityAnalytics } from "@/lib/analytics-calc";
 
 type Res = { status: number; data: unknown };
 type Row = Record<string, unknown> & { id: string };
@@ -91,15 +89,7 @@ const db = {
   pages: [] as Row[],
   pageContent: new Map<string, unknown>(),
   events: [] as Row[],
-  categories: DEFAULT_PLAN_CATEGORIES.map((c, i) => ({
-    id: uid(),
-    name: c.name,
-    color: c.color,
-    position: i,
-    is_default: true,
-    created_at: now(),
-    updated_at: now(),
-  })) as Row[],
+  categories: [] as Row[],
   activities: [] as Row[],
   exceptions: [] as Row[],
   focus: [] as Row[],
@@ -143,19 +133,6 @@ function activityDto(a: Row) {
       .filter((e) => e["activity_id"] === a.id)
       .map(({ activity_id: _a, ...e }) => e),
   };
-}
-
-/** Same rules as the server's validation for planning activities. */
-function checkActivity(b: Record<string, unknown>): string | null {
-  const s = b["start_minute"],
-    e = b["end_minute"];
-  if (typeof b["title"] !== "string" || !b["title"].trim()) return "Title is required";
-  if (typeof s !== "number" || typeof e !== "number" || s < 0 || s > 1439 || e < 1 || e > 1440)
-    return "Invalid time";
-  if (s === e) return "End time must differ from the start time";
-  if (typeof b["start_date"] !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(b["start_date"]))
-    return "Invalid date";
-  return null;
 }
 
 function handlePreviewRequest(
@@ -412,116 +389,8 @@ function handlePreviewRequest(
     });
   }
 
-  if (route === "GET /analytics") {
-    const range = (q.get("range") as "7d" | "30d" | "90d") || "30d";
-    const tz = q.get("tz") || previewSettings.time_zone || "Asia/Kolkata";
-    return ok(
-      calculateProductivityAnalytics({
-        tasks: db.tasks.map((t) => ({
-          id: String(t.id),
-          completed: Boolean(t["completed"]),
-          completedAt: (t["completed_at"] as string) || null,
-          dueDate: (t["due_date"] as string) || null,
-          createdAt: (t["created_at"] as string) || now(),
-          updatedAt: (t["updated_at"] as string) || now(),
-        })),
-        focusSessions: db.focus.map((f) => ({
-          id: String(f.id),
-          date: String(f["date"]),
-          plannedMinutes: Number(f["planned_minutes"] ?? 25),
-          focusedSeconds: Number(f["focused_seconds"] ?? 0),
-          completed: Boolean(f["completed"]),
-          startedAt: String(f["started_at"] ?? now()),
-          endedAt: String(f["ended_at"] ?? now()),
-        })),
-        habits: db.habits.map((h) => ({
-          id: String(h.id),
-          title: String(h["title"] ?? ""),
-          color: String(h["color"] ?? "blue"),
-          repeatDays: Number(h["repeat_days"] ?? 127),
-          startDate: String(h["start_date"] ?? "2026-01-01"),
-          completions: (h["completions"] as string[]) ?? [],
-        })),
-        range,
-        timeZone: tz,
-      }),
-    );
-  }
-
   switch (route) {
     // ---- task lists ----
-    case "GET /task-lists":
-      return ok(sortPos(db.lists));
-    case "POST /task-lists": {
-      const r = {
-        id: uid(),
-        user_id: PREVIEW_USER.id,
-        title: String(b["title"]).trim(),
-        position: (b["position"] as number) ?? Date.now(),
-        created_at: now(),
-        updated_at: now(),
-      };
-      db.lists.push(r);
-      return ok(r, 201);
-    }
-    case "PATCH /task-lists/:x": {
-      const r = find(db.lists, id);
-      if (!r) return err(404, "List not found");
-      return ok(touch(r, { title: b["title"], position: b["position"] }));
-    }
-    case "DELETE /task-lists/:x":
-      if (!find(db.lists, id)) return err(404, "List not found");
-      remove(db.lists, (r) => r.id === id);
-      remove(db.tasks, (t) => t["list_id"] === id);
-      return ok({ ok: true });
-
-    // ---- tasks ----
-    case "GET /tasks":
-      return ok(sortPos(db.tasks));
-    case "POST /tasks": {
-      if (!find(db.lists, String(b["list_id"]))) return err(404, "List not found");
-      const r = {
-        id: uid(),
-        user_id: PREVIEW_USER.id,
-        list_id: b["list_id"],
-        parent_id: b["parent_id"] ?? null,
-        title: String(b["title"]).trim(),
-        description: b["description"] ?? null,
-        completed: false,
-        completed_at: null,
-        starred: false,
-        due_date: b["due_date"] ?? null,
-        recurrence_rule: null,
-        position: (b["position"] as number) ?? Date.now(),
-        created_at: now(),
-        updated_at: now(),
-      };
-      db.tasks.push(r);
-      return ok(r, 201);
-    }
-    case "PATCH /tasks/:x": {
-      const t = find(db.tasks, id);
-      if (!t) return err(404, "Task not found");
-      if (b["completed"] !== undefined) t["completed_at"] = b["completed"] ? now() : null;
-      touch(t, {
-        title: b["title"],
-        description: b["description"],
-        starred: b["starred"],
-        position: b["position"],
-        list_id: b["list_id"],
-        due_date: b["due_date"],
-        completed: b["completed"],
-      });
-      if (b["list_id"])
-        for (const s of db.tasks) if (s["parent_id"] === id) s["list_id"] = b["list_id"];
-      return ok(t);
-    }
-    case "DELETE /tasks/:x":
-      if (!find(db.tasks, id)) return err(404, "Task not found");
-      remove(db.tasks, (t) => t.id === id || t["parent_id"] === id);
-      return ok({ ok: true });
-
-    // ---- pages ----
     case "GET /pages":
       return ok(sortPos(db.pages));
     case "POST /pages": {
@@ -783,89 +652,6 @@ function handlePreviewRequest(
     }
   }
 
-  // ---- plan your day ----
-  const sub = p[2] ?? "",
-    pid = p[3] ?? "";
-  if (p[1] === "plan") {
-    if (sub === "categories") {
-      if (method === "GET") return ok(sortPos(db.categories));
-      if (method === "POST") {
-        const r = {
-          id: uid(),
-          name: String(b["name"]).trim(),
-          color: b["color"],
-          position: Date.now(),
-          is_default: false,
-          created_at: now(),
-          updated_at: now(),
-        };
-        db.categories.push(r);
-        return ok(r, 201);
-      }
-      const c = find(db.categories, pid);
-      if (!c) return err(404, "Category not found");
-      if (method === "PATCH") return ok(touch(c, { name: b["name"], color: b["color"] }));
-      if (method === "DELETE") {
-        if (c["is_default"]) return err(400, "Default categories can't be deleted");
-        remove(db.categories, (r) => r.id === pid);
-        for (const a of db.activities) if (a["category_id"] === pid) a["category_id"] = null;
-        return ok({ ok: true });
-      }
-    }
-    if (sub === "activities") {
-      if (method === "GET" && !pid) {
-        const from = q.get("from") ?? "",
-          to = q.get("to") ?? "";
-        return ok(
-          db.activities
-            .filter((a) => activityInRange(a as unknown as PlanActivity, from, to))
-            .map(activityDto),
-        );
-      }
-      if (method === "POST" && !pid) {
-        const e = checkActivity(b);
-        if (e) return err(400, e);
-        const r = { ...b, id: uid(), created_at: now(), updated_at: now() } as Row;
-        db.activities.push(r);
-        return ok(activityDto(r), 201);
-      }
-      const a = find(db.activities, pid);
-      if (!a) return err(404, "Activity not found");
-      if (p[4] === "exceptions") {
-        const date = p[5] ?? "";
-        remove(db.exceptions, (x) => x["activity_id"] === pid && x["date"] === date);
-        if (method === "PUT")
-          db.exceptions.push({
-            id: uid(),
-            activity_id: pid,
-            date,
-            cancelled: !!b["cancelled"],
-            start_minute: b["start_minute"] ?? null,
-            end_minute: b["end_minute"] ?? null,
-          });
-        return ok(activityDto(a));
-      }
-      if (method === "PUT") {
-        const e = checkActivity(b);
-        if (e) return err(400, e);
-        return ok(activityDto(touch(a, b)));
-      }
-      if (method === "DELETE") {
-        remove(db.activities, (r) => r.id === pid);
-        remove(db.exceptions, (x) => x["activity_id"] === pid);
-        return ok({ ok: true });
-      }
-    }
-    if (sub === "focus-sessions") {
-      if (method === "GET")
-        return ok(db.focus.filter((f) => !q.get("date") || f["date"] === q.get("date")));
-      if (method === "POST") {
-        const r = { ...b, id: uid(), created_at: now() } as Row;
-        db.focus.push(r);
-        return ok(r, 201);
-      }
-    }
-  }
   return err(404, `Preview Mode has no handler for ${method} ${url.pathname}`);
 }
 

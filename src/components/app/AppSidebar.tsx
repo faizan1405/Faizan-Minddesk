@@ -1,31 +1,25 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
-import { useSettings } from "@/hooks/use-settings";
 import { displayNameOf, initialsOf } from "@/hooks/use-auth";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
-  CheckSquare, Star, List, NotebookPen, Clock, Network, Repeat,
-  Settings, LogOut, ChevronRight, BarChart3, Trash2, Pin, ShieldCheck,
+  NotebookPen, Network, Repeat,
+  Settings, LogOut, ChevronRight, Trash2, Pin, ShieldCheck,
 } from "lucide-react";
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
-  SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuSub,
-  SidebarMenuSubButton, SidebarMenuSubItem, useSidebar,
+  SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar,
 } from "@/components/ui/sidebar";
 import { useAuth } from "@/hooks/use-auth";
-import { useLists } from "@/lib/tasks";
 import { pageTitle, usePages } from "@/lib/pages";
 import { useMindMaps } from "@/lib/mindmaps";
 import { Logo } from "./Logo";
-import { CreateMenu } from "./CreateMenu";
 
 const workspace = [
-  { title: "Notes", url: "/notes", icon: NotebookPen },
-  { title: "Plan Your Day", url: "/plan", icon: Clock },
-  { title: "Mind Maps", url: "/mind-maps", icon: Network },
   { title: "Habits & Routines", url: "/habits", icon: Repeat },
+  { title: "Notes", url: "/notes", icon: NotebookPen },
+  { title: "Mind Maps", url: "/mind-maps", icon: Network },
   { title: "My Private Vault", url: "/vault", icon: ShieldCheck },
-  { title: "Analytics", url: "/analytics", icon: BarChart3 },
   { title: "Recycle Bin", url: "/trash", icon: Trash2 },
 ] as const;
 
@@ -34,7 +28,6 @@ export function AppSidebar() {
   const collapsed = state === "collapsed" && !isMobile;
   const path = useRouterState({ select: (r) => r.location.pathname });
   const { user, signOut } = useAuth();
-  const { data: lists } = useLists();
   const { data: pages } = usePages();
   const { data: mindMaps } = useMindMaps();
 
@@ -43,8 +36,6 @@ export function AppSidebar() {
   const totalPinned = pinnedNotes.length + pinnedMindMaps.length;
 
   const close = () => isMobile && setOpenMobile(false);
-  const prefs = useSettings();
-  const [tasksOpen, setTasksOpen] = useState(prefs.sidebar_tasks_open);
   const [pinnedOpen, setPinnedOpen] = useState(true);
   const name = displayNameOf(user);
 
@@ -55,7 +46,6 @@ export function AppSidebar() {
           <Logo className="h-7 w-7 shrink-0" />
           {!collapsed && <span className="text-[15px] font-semibold tracking-tight">MindDesk</span>}
         </div>
-        {!collapsed && <CreateMenu />}
       </SidebarHeader>
 
       <SidebarContent>
@@ -108,54 +98,6 @@ export function AppSidebar() {
             </SidebarGroup>
           </Collapsible>
         )}
-        <Collapsible open={tasksOpen || collapsed} onOpenChange={setTasksOpen} asChild>
-        <SidebarGroup>
-          <SidebarGroupLabel asChild>
-            <CollapsibleTrigger className="w-full justify-between rounded-md hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
-              My Tasks
-              <ChevronRight className={`transition-transform duration-200 ${tasksOpen ? "rotate-90" : ""}`} />
-            </CollapsibleTrigger>
-          </SidebarGroupLabel>
-          <CollapsibleContent>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={path === "/tasks"} tooltip="All Tasks">
-                  <Link to="/tasks" onClick={close}><CheckSquare /><span>All Tasks</span></Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={path === "/starred"} tooltip="Starred">
-                  <Link to="/starred" onClick={close}><Star /><span>Starred</span></Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton tooltip="Lists" className="pointer-events-none text-muted-foreground">
-                  <List /><span>Lists</span>
-                </SidebarMenuButton>
-                {!collapsed && (
-                  <SidebarMenuSub>
-                    {lists?.length === 0 && (
-                      <li className="px-2 py-1 text-xs text-muted-foreground">No lists yet</li>
-                    )}
-                    {lists?.map((l) => (
-                      <SidebarMenuSubItem key={l.id}>
-                        <SidebarMenuSubButton asChild isActive={path === `/lists/${l.id}`}>
-                          <Link to="/lists/$listId" params={{ listId: l.id }} onClick={close}>
-                            <span className="truncate">{l.title}</span>
-                          </Link>
-                        </SidebarMenuSubButton>
-                      </SidebarMenuSubItem>
-                    ))}
-                  </SidebarMenuSub>
-                )}
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
-          </CollapsibleContent>
-        </SidebarGroup>
-        </Collapsible>
-
         <SidebarGroup>
           <SidebarGroupLabel>Workspace</SidebarGroupLabel>
           <SidebarGroupContent>

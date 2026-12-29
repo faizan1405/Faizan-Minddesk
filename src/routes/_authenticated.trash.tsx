@@ -53,7 +53,6 @@ export const Route = createFileRoute("/_authenticated/trash")({
 const filterTabs: { key: TrashFilter; label: string }[] = [
   { key: "all", label: "All Items" },
   { key: "note", label: "Notes" },
-  { key: "task", label: "Tasks" },
   { key: "mind_map", label: "Mind Maps" },
   { key: "habit", label: "Habits" },
 ];
@@ -275,7 +274,7 @@ export function RecycleBinPage() {
             </div>
             <h3 className="mt-4 text-base font-semibold">Recycle Bin is empty</h3>
             <p className="mt-1 text-sm text-muted-foreground max-w-sm mx-auto">
-              Items you delete from tasks, notes, mind maps, or habits will
+              Items you delete from notes, mind maps, or habits will
               remain here for 30 days.
             </p>
           </div>

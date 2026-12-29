@@ -1,39 +1,37 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { z } from "zod";
 import {
-  ArrowLeft, ChevronRight, Clock, Database, Eye, LayoutGrid, ListChecks, Palette, Shield, Timer, UserRound, type LucideIcon,
+  ArrowLeft, ChevronRight, Clock, Database, Eye, LayoutGrid, Palette, Shield, UserRound, type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
-  AccessibilitySection, AppearanceSection, DataSection, DateTimeSection, FocusSection, ProfileSection, SecuritySection,
-  TaskSection, WorkspaceSection,
+  AccessibilitySection, AppearanceSection, DataSection, DateTimeSection, ProfileSection, SecuritySection,
+  WorkspaceSection,
 } from "@/components/settings/sections";
 
-const SECTIONS = ["profile", "appearance", "datetime", "tasks", "focus", "workspace", "accessibility", "data", "security"] as const;
+const SECTIONS = ["profile", "appearance", "datetime", "workspace", "accessibility", "data", "security"] as const;
 type Section = (typeof SECTIONS)[number];
 
 const META: Record<Section, { title: string; blurb: string; icon: LucideIcon; Body: () => React.JSX.Element }> = {
   profile: { title: "Profile & Account", blurb: "Name, email and account", icon: UserRound, Body: ProfileSection },
   appearance: { title: "Appearance & Theme", blurb: "Dark, light or system · accent colour", icon: Palette, Body: AppearanceSection },
-  datetime: { title: "Date & Time", blurb: "Time zone, clock, week start", icon: Clock, Body: DateTimeSection },
-  tasks: { title: "Task Preferences", blurb: "Sorting, completed tasks, due dates", icon: ListChecks, Body: TaskSection },
-  focus: { title: "Focus & Productivity", blurb: "Timer lengths, auto-start, sound", icon: Timer, Body: FocusSection },
-  workspace: { title: "Workspace & Layout", blurb: "Density, opening page, sidebar", icon: LayoutGrid, Body: WorkspaceSection },
+  datetime: { title: "Date & Time", blurb: "Time zone", icon: Clock, Body: DateTimeSection },
+  workspace: { title: "Workspace & Layout", blurb: "Density, opening page", icon: LayoutGrid, Body: WorkspaceSection },
   accessibility: { title: "Accessibility", blurb: "Text size, motion, contrast, shortcuts", icon: Eye, Body: AccessibilitySection },
   data: { title: "Data & Backup", blurb: "Export and delete your data", icon: Database, Body: DataSection },
   security: { title: "Security & Privacy", blurb: "Password and sign out", icon: Shield, Body: SecuritySection },
 };
 
 export const Route = createFileRoute("/_authenticated/settings")({
-  validateSearch: z.object({ section: z.enum(SECTIONS).optional() }),
+  validateSearch: z.object({ section: z.enum(SECTIONS).optional().catch(undefined) }),
   head: () => ({
     meta: [
       { title: "Settings — MindDesk" },
-      { name: "description", content: "Theme, time, tasks, focus, accessibility and data settings for your MindDesk workspace." },
+      { name: "description", content: "Theme, time zone, accessibility and data settings for your MindDesk workspace." },
       { property: "og:title", content: "Settings — MindDesk" },
-      { property: "og:description", content: "Theme, time, tasks, focus, accessibility and data settings for your MindDesk workspace." },
+      { property: "og:description", content: "Theme, time zone, accessibility and data settings for your MindDesk workspace." },
     ],
   }),
   component: SettingsPage,
