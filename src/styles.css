@@ -171,6 +171,8 @@
 /* ---------- Mind map canvas ---------- */
 :root, .dark {
   --mm-canvas: oklch(0.155 0.004 60);
+  /* "Dark" topic text stays dark in both themes. */
+  --mm-ink: oklch(0.18 0.004 60);
   --mm-dot: oklch(1 0 0 / 7%);
   --mm-shadow: 0 1px 2px oklch(0 0 0 / 35%), 0 4px 14px -6px oklch(0 0 0 / 45%);
   --mm-shadow-hover: 0 2px 4px oklch(0 0 0 / 35%), 0 12px 28px -10px oklch(0 0 0 / 60%);
@@ -292,30 +294,6 @@ html.light[data-accent="emerald"] { --primary: oklch(0.52 0.13 160); --primary-f
 html.light[data-accent="violet"] { --primary: oklch(0.52 0.18 295); --primary-foreground: oklch(0.99 0 0); --ring: oklch(0.52 0.18 295 / 50%); }
 html[data-accent] { --sidebar-primary: var(--primary); --sidebar-primary-foreground: var(--primary-foreground); --sidebar-ring: var(--ring); --chart-1: var(--primary); }
 
-/* High contrast */
-html[data-contrast="high"] {
-  --foreground: oklch(0.99 0 0); --card-foreground: oklch(0.99 0 0); --muted-foreground: oklch(0.84 0.01 70);
-  --border: oklch(1 0 0 / 26%); --input: oklch(1 0 0 / 34%); --sidebar-border: oklch(1 0 0 / 24%); --sidebar-foreground: oklch(0.97 0 0);
-}
-html.light[data-contrast="high"] {
-  --foreground: oklch(0.1 0 0); --card-foreground: oklch(0.1 0 0); --muted-foreground: oklch(0.32 0.01 60);
-  --border: oklch(0.1 0 0 / 32%); --input: oklch(0.1 0 0 / 40%); --sidebar-border: oklch(0.1 0 0 / 28%); --sidebar-foreground: oklch(0.12 0 0);
-}
-html[data-contrast="high"] :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-
-/* Larger text: everything sized in rem grows together */
-html[data-text="large"] { font-size: 112.5%; }
-
-/* Compact density: tighter spacing on tablets/computers only — phone touch targets keep their size */
-@media (min-width: 768px) {
-  html[data-density="compact"] { --spacing: 0.215rem; }
-}
-
-/* Reduce motion (app setting; the device setting is honoured separately below) */
-html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-motion="reduce"] *::after {
-  animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important; scroll-behavior: auto !important;
-}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }

@@ -11,15 +11,11 @@ import {
   AlertTriangle,
   ArrowDown,
   ArrowUp,
-  Bold,
   Check,
-  Code2,
   Copy,
   CopyPlus,
   GripVertical,
-  Heading1,
-  Heading2,
-  Heading3,
+  Heading,
   Image as ImageIcon,
   Info,
   Lightbulb,
@@ -30,16 +26,15 @@ import {
   Minus,
   Pilcrow,
   Quote,
-  Redo2,
-  Sparkles,
   Trash2,
-  Undo2,
   Upload,
   X,
   ZoomIn,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { newBlockId, type Block, type BlockType, type CalloutType } from "@/lib/page-content";
+import { MAX_INDENT, blocksFromText, isListType, numberLabels, parseLine } from "@/lib/note-text";
+import { EditorToolbar } from "./EditorToolbar";
 import { uploadNoteImage, validateImageFile } from "@/lib/images-client";
 import type { FocusTarget } from "@/lib/notes-history";
 import { toast } from "sonner";
@@ -47,7 +42,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
@@ -76,6 +70,13 @@ const SLASH_COMMANDS: SlashCommand[] = [
     description: "Just start writing with plain text.",
     icon: Pilcrow,
     keywords: ["text", "paragraph", "plain", "p"],
+  },
+  {
+    type: "h2",
+    title: "Heading",
+    description: "A bigger title for a section.",
+    icon: Heading,
+    keywords: ["heading", "title", "h2", "#"],
   },
   {
     type: "bullet",
@@ -416,6 +417,34 @@ export function BlockEditor({
     }
   }
 
+  function changeIndent(id: string, delta: 1 | -1) {
+    const b = blocksRef.current.find((x) => x.id === id);
+    if (!b || b.type === "image" || b.type === "divider") return;
+    const indent = Math.min(MAX_INDENT, Math.max(0, (b.indent ?? 0) + delta));
+    if (indent === (b.indent ?? 0)) return;
+    const pos = refs.current.get(id)?.selectionStart ?? b.text.length;
+    update(id, { indent: indent || undefined }, false);
+    setPendingFocus({ id, pos });
+  }
+
+  /** Toolbar list/heading buttons: change the current line, or start one if none is selected. */
+  function applyType(type: BlockType) {
+    const list = blocksRef.current;
+    if (activeId && list.some((b) => b.id === activeId)) return setType(activeId, type);
+    const last = list[list.length - 1];
+    if (last && last.type === "p" && !last.text) return setType(last.id, type);
+    insertBlockAfter(list.length - 1, type);
+  }
+
+  /** Tap on the empty space under the note to keep writing. */
+  function writeAtEnd() {
+    const list = blocksRef.current;
+    const last = list[list.length - 1];
+    if (last && last.type !== "image" && last.type !== "divider" && !last.text)
+      setPendingFocus({ id: last.id, pos: 0 });
+    else insertBlockAfter(list.length - 1, "p");
+  }
+
   // Filtered slash commands based on current query
   const filteredCommands = slashMenu
     ? SLASH_COMMANDS.filter((cmd) => {
@@ -624,6 +653,13 @@ export function BlockEditor({
       }
     }
 
+    // Tab / Shift+Tab move a list line in and out
+    if (e.key === "Tab" && isListType(b.type)) {
+      e.preventDefault();
+      changeIndent(b.id, e.shiftKey ? -1 : 1);
+      return;
+    }
+
     // 3. Enter key
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       if (b.type === "code") {
@@ -636,23 +672,26 @@ export function BlockEditor({
 
       e.preventDefault();
 
-      // If in a list (bullet, number, check) and line is completely empty: convert back to standard paragraph
-      if ((b.type === "bullet" || b.type === "number" || b.type === "check") && b.text === "") {
+      // Empty list line: step one level out, then leave the list
+      if (isListType(b.type) && b.text === "") {
+        if (b.indent) return changeIndent(b.id, -1);
         update(b.id, { type: "p", checked: undefined }, false);
+        // The line is redrawn as plain text: put the cursor back in it.
+        setPendingFocus({ id: b.id, pos: 0 });
         return;
       }
 
       const before = b.text.slice(0, start);
       const after = b.text.slice(el.selectionEnd);
 
-      const nextType: BlockType =
-        b.type === "bullet" || b.type === "number" || b.type === "check" ? b.type : "p";
+      const nextType: BlockType = isListType(b.type) ? b.type : "p";
 
       const nb: Block = {
         id: newBlockId(),
         type: nextType,
         text: after,
         ...(nextType === "check" ? { checked: false } : {}),
+        ...(b.indent ? { indent: b.indent } : {}),
       };
 
       const next = [...blocks];
@@ -665,6 +704,11 @@ export function BlockEditor({
 
     // 4. Backspace key at start of line
     if (e.key === "Backspace" && collapsed && start === 0) {
+      if (b.indent) {
+        e.preventDefault();
+        changeIndent(b.id, -1);
+        return;
+      }
       // If not a paragraph, backspace converts it back to paragraph without losing text!
       if (b.type !== "p") {
         e.preventDefault();
@@ -678,6 +722,7 @@ export function BlockEditor({
           },
           false,
         );
+        setPendingFocus({ id: b.id, pos: 0 });
         return;
       }
       // If already a paragraph and there is a preceding block, merge with previous block
@@ -746,6 +791,14 @@ export function BlockEditor({
       }
     }
 
+    if (b.type === "p" && /^#{1,3} /.test(text)) {
+      const line = parseLine(text);
+      update(b.id, { type: line.type, text: line.text }, false);
+      setPendingFocus({ id: b.id, pos: 0 });
+      setSlashMenu(null);
+      return;
+    }
+
     // 3. Slash menu trigger: if text starts with '/'
     if (text.startsWith("/")) {
       setSlashMenu({
@@ -780,7 +833,45 @@ export function BlockEditor({
         }
       }
     }
+    pasteLines(e);
   };
+
+  /** Several pasted lines become several lines of the note, keeping list markers. */
+  function pasteLines(e: React.ClipboardEvent) {
+    const el = e.target;
+    if (!(el instanceof HTMLTextAreaElement)) return;
+    const text = e.clipboardData.getData?.("text/plain") ?? "";
+    if (!text.trim().includes("\n")) return;
+    const list = blocksRef.current;
+    const i = list.findIndex((b) => refs.current.get(b.id) === el);
+    const cur = list[i];
+    if (!cur || cur.type === "code") return;
+    const lines = blocksFromText(text);
+    if (!lines.length) return;
+    e.preventDefault();
+    const before = cur.text.slice(0, el.selectionStart);
+    const after = cur.text.slice(el.selectionEnd);
+    // Plain pasted lines join the list they are pasted into.
+    if (isListType(cur.type))
+      for (const l of lines)
+        if (l.type === "p") {
+          l.type = cur.type;
+          if (cur.type === "check") l.checked = false;
+          if (cur.indent) l.indent = cur.indent;
+        }
+    const out = [...lines];
+    if (before) {
+      out[0] = { ...cur, text: before + out[0]!.text };
+    }
+    const last = out[out.length - 1]!;
+    const pos = last.text.length;
+    out[out.length - 1] = { ...last, text: last.text + after };
+    const next = [...list];
+    next.splice(i, 1, ...out);
+    const focus = { id: out[out.length - 1]!.id, pos, endPos: pos };
+    onChange(next, false, focus);
+    setPendingFocus(focus);
+  }
 
   // Drag & drop handlers
   const handleDragOver = (e: React.DragEvent) => {
@@ -818,7 +909,7 @@ export function BlockEditor({
   }, [enlargedImage]);
 
   const active = blocks.find((b) => b.id === activeId);
-  let numCounter = 0;
+  const numbers = numberLabels(blocks);
 
   return (
     <div
@@ -861,126 +952,28 @@ export function BlockEditor({
         </div>
       )}
 
-      {/* Simplified, Sleek sticky toolbar */}
-      <div
-        role="toolbar"
-        aria-label="Formatting"
-        className="sticky top-14 z-10 -mx-1 mb-6 flex flex-wrap items-center gap-1 rounded-2xl border border-border/80 bg-background/95 p-1.5 shadow-xs backdrop-blur-md"
-      >
-        {/* Undo Button */}
-        <button
-          type="button"
-          title="Undo (Ctrl+Z / ⌘Z)"
-          aria-label="Undo"
-          disabled={!canUndo}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={onUndo}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground active:scale-95 disabled:pointer-events-none disabled:opacity-35"
-        >
-          <Undo2 className="h-4 w-4" />
-        </button>
-
-        {/* Redo Button */}
-        <button
-          type="button"
-          title="Redo (Ctrl+Shift+Z / Ctrl+Y / ⌘⇧Z)"
-          aria-label="Redo"
-          disabled={!canRedo}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={onRedo}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground active:scale-95 disabled:pointer-events-none disabled:opacity-35"
-        >
-          <Redo2 className="h-4 w-4" />
-        </button>
-
-        <div className="mx-1 h-5 w-px bg-border/60" aria-hidden />
-
-        {/* Simplified Block Type Selector Dropdown */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              className="flex h-9 items-center gap-1.5 rounded-xl border border-border/60 bg-muted/40 px-2.5 text-xs font-medium text-foreground transition-all hover:bg-accent hover:text-foreground active:scale-95"
-            >
-              {active?.type === "h1" && <Heading1 className="h-3.5 w-3.5" />}
-              {active?.type === "h2" && <Heading2 className="h-3.5 w-3.5" />}
-              {active?.type === "h3" && <Heading3 className="h-3.5 w-3.5" />}
-              {active?.type === "bullet" && <List className="h-3.5 w-3.5" />}
-              {active?.type === "number" && <ListOrdered className="h-3.5 w-3.5" />}
-              {active?.type === "check" && <ListChecks className="h-3.5 w-3.5" />}
-              {active?.type === "callout" && <Sparkles className="h-3.5 w-3.5" />}
-              {active?.type === "code" && <Code2 className="h-3.5 w-3.5" />}
-              {active?.type === "divider" && <Minus className="h-3.5 w-3.5" />}
-              {active?.type === "image" && <ImageIcon className="h-3.5 w-3.5 text-primary" />}
-              {(!active || active.type === "p") && <Pilcrow className="h-3.5 w-3.5" />}
-              <span className="capitalize">{active?.type || "Text"}</span>
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-48">
-            <DropdownMenuLabel className="text-xs text-muted-foreground">
-              Turn active block into
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            {SLASH_COMMANDS.map((cmd) => (
-              <DropdownMenuItem
-                key={cmd.type}
-                onClick={() => activeId && setType(activeId, cmd.type)}
-                className="gap-2 text-xs"
-              >
-                <cmd.icon className="h-4 w-4 text-muted-foreground" />
-                <span>{cmd.title}</span>
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        <div className="mx-1 h-5 w-px bg-border/60" aria-hidden />
-
-        {/* Text styling: Bold only */}
-        <button
-          type="button"
-          title="Bold (Ctrl+B / ⌘B)"
-          aria-label="Bold"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => activeId && applyInlineFormat(activeId, "**")}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground active:scale-95"
-        >
-          <Bold className="h-4 w-4" />
-        </button>
-
-        {/* Image upload button */}
-        <button
-          type="button"
-          title="Add Image or Screenshot"
-          aria-label="Add Image"
-          onClick={triggerAddImage}
-          className="flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground active:scale-95"
-        >
-          <ImageIcon className="h-4 w-4 text-primary" />
-          <span className="hidden sm:inline">Image</span>
-        </button>
-
-        <div className="mx-1 h-5 w-px bg-border/60" aria-hidden />
-
-        {/* Insert Divider button */}
-        <button
-          type="button"
-          title="Insert Divider"
-          aria-label="Insert Divider"
-          onClick={() => {
-            const idx = activeId ? blocks.findIndex((b) => b.id === activeId) : blocks.length - 1;
-            insertBlockAfter(idx, "divider");
-          }}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground active:scale-95"
-        >
-          <Minus className="h-4 w-4" />
-        </button>
-      </div>
+      <EditorToolbar
+        activeType={active?.type}
+        hasActive={!!active}
+        canUndo={!!canUndo}
+        canRedo={!!canRedo}
+        onUndo={() => onUndo?.()}
+        onRedo={() => onRedo?.()}
+        onType={applyType}
+        onIndent={(d) => activeId && changeIndent(activeId, d)}
+        onMove={(dir) => activeId && moveBlock(blocks.findIndex((b) => b.id === activeId), dir)}
+        onDelete={() => activeId && deleteBlock(activeId)}
+        onBold={() => activeId && applyInlineFormat(activeId, "**")}
+        onImage={triggerAddImage}
+        onDivider={() => {
+          const idx = activeId ? blocks.findIndex((b) => b.id === activeId) : blocks.length - 1;
+          insertBlockAfter(idx, "divider");
+        }}
+      />
 
       {/* Block List */}
       <div className="space-y-1">
         {blocks.map((b, i) => {
-          numCounter = b.type === "number" ? numCounter + 1 : 0;
           const isSlashActive = slashMenu?.blockId === b.id;
 
           return (
@@ -988,8 +981,8 @@ export function BlockEditor({
               key={b.id}
               className="group/row relative flex items-start gap-1.5 rounded-lg transition-colors hover:bg-accent/20 md:gap-2"
             >
-              {/* Block Action Grip Handle */}
-              <div className="mt-1 flex shrink-0 items-center">
+              {/* Line menu (computers; phones use the toolbar) */}
+              <div className="mt-0.5 hidden shrink-0 items-center md:flex">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button
@@ -1055,7 +1048,7 @@ export function BlockEditor({
               </div>
 
               {/* Block Content Renderers */}
-              <div className="relative min-w-0 flex-1">
+              <div className="relative min-w-0 flex-1" style={b.indent ? { paddingLeft: b.indent * 26 } : undefined}>
                 {/* 1. Checklist Block */}
                 {b.type === "check" && (
                   <div className="flex items-start gap-2.5">
@@ -1080,7 +1073,7 @@ export function BlockEditor({
                         else refs.current.delete(b.id);
                       }}
                       value={b.text}
-                      placeholder="To-do item…"
+                      placeholder="To-do…"
                       onChange={(v) => onText(b, v, i)}
                       onKeyDown={(e) => onKeyDown(e, i)}
                       onFocus={() => setActiveId(b.id)}
@@ -1096,7 +1089,7 @@ export function BlockEditor({
                 {b.type === "number" && (
                   <div className="flex items-start gap-2">
                     <span className="mt-px min-w-[1.6rem] shrink-0 select-none text-right font-mono text-[16px] leading-7 tabular-nums text-muted-foreground">
-                      {numCounter}.
+                      {numbers.get(b.id)}
                     </span>
                     <AutoTextarea
                       ref={(el) => {
@@ -1406,7 +1399,7 @@ export function BlockEditor({
                     value={b.text}
                     placeholder={
                       blocks.length === 1 && i === 0
-                        ? "Type '/' for commands, or start writing…"
+                        ? "Start writing, or tap Checklist…"
                         : ""
                     }
                     onChange={(v) => onText(b, v, i)}
@@ -1458,6 +1451,8 @@ export function BlockEditor({
           );
         })}
       </div>
+
+      <button type="button" aria-label="Write at the end" tabIndex={-1} onClick={writeAtEnd} className="block h-24 w-full cursor-text" />
 
       {/* Click-to-enlarge Lightbox modal */}
       {enlargedImage && (

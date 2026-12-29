@@ -9,6 +9,6 @@ export const Route = createFileRoute("/_authenticated/profile")({
       { property: "og:description", content: "Your MindDesk profile and account." },
     ],
   }),
-  // Profile lives in Settings → Profile & Account.
-  component: () => <Navigate to="/settings" search={{ section: "profile" }} replace />,
+  // Profile lives in Settings → Account.
+  component: () => <Navigate to="/settings" replace />,
 });

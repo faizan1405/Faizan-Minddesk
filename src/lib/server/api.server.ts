@@ -228,8 +228,10 @@ export function defined<T extends object>(o: T) {
 }
 
 // ---------- notes ----------
+import { parseContent } from "@/lib/page-content";
+import { summarizeBlocks } from "@/lib/note-text";
 import type { Page as DbPage } from "@prisma/client";
-export const pageMetaDto = (p: Omit<DbPage, "content">) => ({
+export const pageMetaDto = (p: Omit<DbPage, "content"> & { content?: string }) => ({
   id: p.id,
   project_id: p.projectId,
   parent_id: p.parentId,
@@ -239,6 +241,8 @@ export const pageMetaDto = (p: Omit<DbPage, "content">) => ({
   version: p.version,
   created_at: p.createdAt.toISOString(),
   updated_at: p.updatedAt.toISOString(),
+  // Only the list endpoint loads content: it shows a preview and searches inside notes.
+  ...(p.content !== undefined ? summarizeBlocks(parseContent(p.content).blocks) : {}),
 });
 export const pageMetaSelect = {
   id: true,

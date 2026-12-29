@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { toast } from "sonner";
 import { api } from "@/lib/api-client";
 import { DEFAULT_SETTINGS, type Settings } from "@/lib/settings-shared";
-import { applyAppearance, setRuntimePrefs } from "@/lib/prefs-runtime";
+import { applyAppearance } from "@/lib/prefs-runtime";
 
 export const settingsKey = ["settings"] as const;
 
@@ -41,17 +41,15 @@ export function useUpdateSettings() {
   });
 }
 
-/** Applies preferences app-wide: runtime values for time helpers (synchronously) and appearance on <html>. */
-export function useApplySettings(s: Settings) {
-  setRuntimePrefs(s);
-  const { theme, accent, density, text_size, reduce_motion, high_contrast } = s;
+/** Applies the theme and accent on <html>, following the device when the theme is "system". */
+export function useApplySettings({ theme, accent }: Settings) {
   useEffect(() => {
-    const a = { theme, accent, density, text_size, reduce_motion, high_contrast };
+    const a = { theme, accent };
     applyAppearance(a);
     if (theme !== "system") return;
     const mq = window.matchMedia("(prefers-color-scheme: light)");
     const on = () => applyAppearance(a);
     mq.addEventListener("change", on);
     return () => mq.removeEventListener("change", on);
-  }, [theme, accent, density, text_size, reduce_motion, high_contrast]);
+  }, [theme, accent]);
 }

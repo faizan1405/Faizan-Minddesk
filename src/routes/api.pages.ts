@@ -10,13 +10,13 @@ const Create = z.object({
 export const Route = createFileRoute("/api/pages")({
   server: {
     handlers: {
-      // Metadata for all of the user's pages (notes + project pages); content is fetched per page.
+      // Metadata plus a text preview for all of the user's pages; full content is fetched per page.
       GET: async ({ request }) => {
         const api = await import("@/lib/server/api.server");
         return api.handle(async () => {
           const user = await api.requireUser(request);
           const rows = await api.db().page.findMany({
-            where: { userId: user.id, deletedAt: null }, select: api.pageMetaSelect,
+            where: { userId: user.id, deletedAt: null }, select: { ...api.pageMetaSelect, content: true },
             orderBy: [{ position: "asc" }, { createdAt: "asc" }],
           });
           return api.json(rows.map(api.pageMetaDto));

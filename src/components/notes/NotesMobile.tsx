@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, ChevronRight, FileDown, FileText, Layers, MoreHorizontal, Pencil, Pin, PinOff, Plus, Search, Trash2, X } from "lucide-react";
+import { ArrowLeft, FileDown, FileText, FolderInput, Layers, ListChecks, MoreHorizontal, Pencil, Pin, PinOff, Plus, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +12,7 @@ import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { ancestors, descendantCount, pageTitle, usePageActions, type PageFull, type PageMeta } from "@/lib/pages";
 import { api } from "@/lib/api-client";
 import { exportNoteToPdf } from "@/lib/pdf-export-notes";
+import { MoveNoteDialog } from "./MoveNoteDialog";
 import { cn } from "@/lib/utils";
 
 const fmtDate = (iso: string) => {
@@ -21,7 +22,16 @@ const fmtDate = (iso: string) => {
   return d.toLocaleDateString(undefined, { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) });
 };
 
-function NoteCard({ page, pages, context }: { page: PageMeta; pages: PageMeta[]; context?: string | undefined }) {
+/** The part of the note worth showing: around the search match, else its beginning. */
+function snippet(text: string, query: string) {
+  const at = query ? text.toLowerCase().indexOf(query) : -1;
+  return at > 30 ? `…${text.slice(at - 30, at + 130)}` : text.slice(0, 160);
+}
+
+function NoteCard({ page, pages, context, query = "" }: { page: PageMeta; pages: PageMeta[]; context?: string | undefined; query?: string }) {
+  const [moving, setMoving] = useState(false);
+  const total = page.check_total ?? 0;
+  const done = page.check_done ?? 0;
   const kids = pages.filter((p) => p.parent_id === page.id).length;
   const date = fmtDate(page.updated_at);
   const { togglePinPage, deletePage, renamePage } = usePageActions();
@@ -50,7 +60,15 @@ function NoteCard({ page, pages, context }: { page: PageMeta; pages: PageMeta[];
                 <Pin className="h-3.5 w-3.5 shrink-0 rotate-45 fill-primary/20 text-primary" aria-label="Pinned" />
               )}
             </span>
-            <span className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
+            {page.preview && (
+              <span className="mt-0.5 line-clamp-2 break-words text-xs text-muted-foreground">{snippet(page.preview, query)}</span>
+            )}
+            <span className="mt-1 flex items-center gap-2.5 text-xs text-muted-foreground">
+              {total > 0 && (
+                <span className="flex items-center gap-1 font-medium tabular-nums text-primary">
+                  <ListChecks className="h-3 w-3" aria-hidden />{done}/{total}
+                </span>
+              )}
               {date && <span>Edited {date}</span>}
               {kids > 0 && (
                 <span className="flex items-center gap-1"><Layers className="h-3 w-3" aria-hidden />{kids} subpage{kids === 1 ? "" : "s"}</span>
@@ -78,6 +96,10 @@ function NoteCard({ page, pages, context }: { page: PageMeta; pages: PageMeta[];
               <Pencil className="mr-2 h-4 w-4 text-muted-foreground" />
               <span>Rename</span>
             </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setMoving(true)}>
+              <FolderInput className="mr-2 h-4 w-4 text-muted-foreground" />
+              <span>Move to…</span>
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setDeleting(true)}>
               <Trash2 className="mr-2 h-4 w-4" />
@@ -87,6 +109,7 @@ function NoteCard({ page, pages, context }: { page: PageMeta; pages: PageMeta[];
         </DropdownMenu>
       </div>
 
+      <MoveNoteDialog page={page} pages={pages} open={moving} onOpenChange={setMoving} />
       <TextPromptDialog open={renaming} onOpenChange={setRenaming} title="Rename note" initial={page.title}
         placeholder="Untitled" onSubmit={(v) => renamePage.mutateAsync({ id: page.id, title: v })} />
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={`Delete "${pageTitle(page)}"?`}
@@ -97,30 +120,55 @@ function NoteCard({ page, pages, context }: { page: PageMeta; pages: PageMeta[];
   );
 }
 
-/** Phone Notes home: every note visible straight away, with search. */
-export function NotesMobileList({ pages, onCreate, pending }: { pages: PageMeta[]; onCreate: () => void; pending: boolean }) {
+const byEdited = (a: PageMeta, b: PageMeta) => b.updated_at.localeCompare(a.updated_at);
+
+/** The Notes home on phones and computers: search, pinned notes, then the latest ones. */
+export function NotesList({
+  pages,
+  onCreate,
+  pending,
+}: {
+  pages: PageMeta[];
+  onCreate: (kind: "note" | "checklist") => void;
+  pending: boolean;
+}) {
   const [q, setQ] = useState("");
   const term = q.trim().toLowerCase();
-  const top = useMemo(() => {
-    const list = pages.filter((p) => p.parent_id === null);
-    return [...list].sort((a, b) => {
-      const aPin = a.is_pinned ? 1 : 0;
-      const bPin = b.is_pinned ? 1 : 0;
-      if (aPin !== bPin) return bPin - aPin;
-      return 0;
-    });
+  const { pinned, others, top } = useMemo(() => {
+    const top = pages.filter((p) => p.parent_id === null).sort(byEdited);
+    return { top, pinned: pages.filter((p) => p.is_pinned).sort(byEdited), others: top.filter((p) => !p.is_pinned) };
   }, [pages]);
   const results = useMemo(
-    () => (term ? pages.filter((p) => pageTitle(p).toLowerCase().includes(term)) : []),
+    () =>
+      term
+        ? pages.filter((p) => `${pageTitle(p)} ${p.preview ?? ""}`.toLowerCase().includes(term)).sort(byEdited)
+        : [],
     [pages, term],
   );
+  const section = (title: string | null, list: PageMeta[]) =>
+    list.length > 0 && (
+      <section className="mt-4">
+        {title && <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>}
+        <ul className="space-y-2">
+          {list.map((p) => (
+            <li key={p.id}>
+              <NoteCard page={p} pages={pages} query={term}
+                context={ancestors(pages, p.id).map(pageTitle).join(" › ") || undefined} />
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
 
   return (
-    <div className="mx-auto w-full max-w-lg px-4 pb-28 pt-5 animate-in fade-in duration-200 motion-reduce:animate-none">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">My Notes</h1>
-        <Button className="h-11 gap-1.5 rounded-full px-4" disabled={pending} onClick={onCreate}>
+    <div className="mx-auto w-full max-w-2xl px-4 pb-28 pt-5 animate-in fade-in duration-200 motion-reduce:animate-none md:px-6">
+      <h1 className="mb-4 text-2xl font-semibold tracking-tight">My Notes</h1>
+      <div className="grid grid-cols-2 gap-2 sm:flex">
+        <Button className="h-11 gap-1.5 rounded-xl px-5" disabled={pending} onClick={() => onCreate("note")}>
           <Plus className="h-4 w-4" /> New note
+        </Button>
+        <Button variant="outline" className="h-11 gap-1.5 rounded-xl px-5" disabled={pending} onClick={() => onCreate("checklist")}>
+          <ListChecks className="h-4 w-4 text-primary" /> New checklist
         </Button>
       </div>
       {top.length === 0 ? (
@@ -129,16 +177,13 @@ export function NotesMobileList({ pages, onCreate, pending }: { pages: PageMeta[
             <FileText className="h-5 w-5 text-primary" />
           </div>
           <p className="text-lg font-semibold">No notes yet</p>
-          <p className="mt-1 text-sm text-muted-foreground">Create your first note to get started.</p>
-          <Button className="mt-5 gap-2 rounded-full" disabled={pending} onClick={onCreate}>
-            <Plus className="h-4 w-4" /> New note
-          </Button>
+          <p className="mt-1 text-sm text-muted-foreground">Write a note or start a checklist.</p>
         </div>
       ) : (
         <>
-          <div className="relative mb-4">
+          <div className="relative mt-3">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search notes"
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search in all notes"
               aria-label="Search notes" className="h-11 rounded-xl pl-9 pr-10" />
             {q && (
               <button type="button" aria-label="Clear search" onClick={() => setQ("")}
@@ -147,16 +192,17 @@ export function NotesMobileList({ pages, onCreate, pending }: { pages: PageMeta[
               </button>
             )}
           </div>
-          <ul className="space-y-2">
-            {(term ? results : top).map((p) => (
-              <li key={p.id}>
-                <NoteCard page={p} pages={pages}
-                  context={term ? ancestors(pages, p.id).map(pageTitle).join(" › ") || undefined : undefined} />
-              </li>
-            ))}
-          </ul>
-          {term && results.length === 0 && (
-            <p className="py-10 text-center text-sm text-muted-foreground">No notes match “{q.trim()}”.</p>
+          {term ? (
+            results.length ? (
+              section(null, results)
+            ) : (
+              <p className="py-10 text-center text-sm text-muted-foreground">No notes match “{q.trim()}”.</p>
+            )
+          ) : (
+            <>
+              {section("Pinned", pinned)}
+              {section(pinned.length ? "Notes" : null, others)}
+            </>
           )}
         </>
       )}
@@ -178,6 +224,7 @@ export function NoteMobileBar({
   const goBack = () =>
     parent ? navigate({ to: "/notes/$pageId", params: { pageId: parent.id } }) : navigate({ to: "/notes" });
 
+  const [moving, setMoving] = useState(false);
   const [exporting, setExporting] = useState(false);
   const handleExportPdf = async () => {
     if (exporting) return;
@@ -199,7 +246,7 @@ export function NoteMobileBar({
   };
 
   return (
-    <div className="sticky top-14 z-10 flex h-12 items-center gap-1 border-b bg-background/95 px-2 backdrop-blur">
+    <div className="sticky top-14 z-10 flex h-12 items-center gap-1 border-b bg-background/95 px-2 backdrop-blur md:hidden">
       <Button variant="ghost" className="h-10 shrink-0 gap-1 px-2" onClick={goBack}
         aria-label={parent ? `Back to ${pageTitle(parent)}` : "Back to Notes"}>
         <ArrowLeft className="h-4 w-4" />
@@ -236,6 +283,7 @@ export function NoteMobileBar({
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => setRenaming(true)}>Rename</DropdownMenuItem>
           <DropdownMenuItem disabled={pending} onSelect={onAddSub}>Add subpage</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setMoving(true)}>Move to…</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem disabled={exporting} onSelect={handleExportPdf}>
             <FileDown className="mr-2 h-4 w-4 text-primary" />
@@ -248,6 +296,7 @@ export function NoteMobileBar({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <MoveNoteDialog page={current} pages={pages} open={moving} onOpenChange={setMoving} />
       <TextPromptDialog open={renaming} onOpenChange={setRenaming} title="Rename note" initial={current.title}
         placeholder="Untitled" onSubmit={(v) => renamePage.mutateAsync({ id: current.id, title: v })} />
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={`Delete "${pageTitle(current)}"?`}
@@ -272,7 +321,7 @@ export function NoteMobileSubpages({
     });
   }, [pages, current.id]);
   return (
-    <section className="mx-auto w-full max-w-[720px] px-5 pb-28">
+    <section className="mx-auto w-full max-w-[720px] px-5 pb-40 md:hidden">
       <div className="mb-2 flex items-center justify-between border-t pt-4">
         <h2 className="text-sm font-semibold text-muted-foreground">Subpages{kids.length ? ` · ${kids.length}` : ""}</h2>
         <Button variant="ghost" size="sm" className="h-10 gap-1" disabled={pending} onClick={onAddSub}>

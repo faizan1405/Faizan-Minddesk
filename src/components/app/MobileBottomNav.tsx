@@ -1,7 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
-  Repeat, NotebookPen, LayoutGrid, Network,
+  NotebookPen, LayoutGrid, Network,
   Settings, Trash2, Pin, ShieldCheck, type LucideIcon,
 } from "lucide-react";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
@@ -9,19 +9,18 @@ import { pageTitle, usePages } from "@/lib/pages";
 import { useMindMaps } from "@/lib/mindmaps";
 import { cn } from "@/lib/utils";
 
-export type NavGroup = "habits" | "notes" | "mind-maps" | "more";
+export type NavGroup = "notes" | "mind-maps" | "vault" | "more";
 
 /** Explicit route grouping for the mobile bottom bar. */
 export function navGroupFor(path: string): NavGroup {
   const under = (p: string) => path === p || path.startsWith(p + "/");
-  if (under("/habits")) return "habits";
   if (under("/notes")) return "notes";
   if (under("/mind-maps")) return "mind-maps";
+  if (under("/vault")) return "vault";
   return "more";
 }
 
-const moreItems: { title: string; url: "/vault" | "/trash" | "/settings"; icon: LucideIcon }[] = [
-  { title: "My Private Vault", url: "/vault", icon: ShieldCheck },
+const moreItems: { title: string; url: "/trash" | "/settings"; icon: LucideIcon }[] = [
   { title: "Recycle Bin", url: "/trash", icon: Trash2 },
   { title: "Settings", url: "/settings", icon: Settings },
 ];
@@ -74,9 +73,9 @@ export function MobileBottomNav() {
   }, []);
 
   const tabs = [
-    { key: "habits" as const, label: "Habits", aria: "Habits & Routines", to: "/habits" as const, icon: Repeat },
     { key: "notes" as const, label: "Notes", aria: "Notes", to: "/notes" as const, icon: NotebookPen },
     { key: "mind-maps" as const, label: "Mind Maps", aria: "Mind Maps", to: "/mind-maps" as const, icon: Network },
+    { key: "vault" as const, label: "Vault", aria: "My Private Vault", to: "/vault" as const, icon: ShieldCheck },
   ];
 
   return (
@@ -158,7 +157,7 @@ export function MobileBottomNav() {
             </div>
           )}
 
-          <ul className="grid grid-cols-3 gap-2 p-4">
+          <ul className="grid grid-cols-2 gap-2 p-4">
             {moreItems.map((m) => {
               const active = path === m.url || path.startsWith(m.url + "/");
               return (

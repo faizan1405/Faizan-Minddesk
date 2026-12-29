@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
 export function Card({ title, description, children, tone }: { title?: string; description?: string; children: ReactNode; tone?: "danger" }) {
@@ -39,13 +38,5 @@ export function Segmented<T extends string>({
         </button>
       ))}
     </div>
-  );
-}
-
-export function Toggle({ label, hint, checked, onChange, id }: { label: string; hint?: string | undefined; checked: boolean; onChange: (v: boolean) => void; id: string }) {
-  return (
-    <Row label={label} hint={hint} htmlFor={id}>
-      <Switch id={id} checked={checked} onCheckedChange={onChange} />
-    </Row>
   );
 }

@@ -1,3 +1,4 @@
+import { numberLabels } from "@/lib/note-text";
 import type { Block } from "./page-content";
 import { getPdfMake, downloadBlob, sanitizeFilename } from "./pdfmake-client";
 
@@ -168,18 +169,13 @@ export function buildNotePdfDocDefinition(note: { title: string; blocks: Block[]
     },
   ];
 
-  let listCounter = 0;
+  const numbers = numberLabels(note.blocks);
 
   for (let i = 0; i < note.blocks.length; i++) {
     const block = note.blocks[i]!;
     const rawText = block.text || "";
 
-    // Track sequential numbering
-    if (block.type === "number") {
-      listCounter += 1;
-    } else {
-      listCounter = 0;
-    }
+    const depth = (block.indent ?? 0) * 18;
 
     if (block.type === "p") {
       // Check for Markdown headings in paragraph blocks
@@ -337,7 +333,7 @@ export function buildNotePdfDocDefinition(note: { title: string; blocks: Block[]
           ],
         },
         layout: "noBorders",
-        margin: [0, 2, 0, 3],
+        margin: [depth, 2, 0, 3],
       });
     } else if (block.type === "number") {
       content.push({
@@ -346,7 +342,7 @@ export function buildNotePdfDocDefinition(note: { title: string; blocks: Block[]
           body: [
             [
               {
-                text: `${listCounter}.`,
+                text: numbers.get(block.id) ?? "",
                 fontSize: 11,
                 bold: true,
                 color: "#64748b",
@@ -361,7 +357,7 @@ export function buildNotePdfDocDefinition(note: { title: string; blocks: Block[]
           ],
         },
         layout: "noBorders",
-        margin: [0, 2, 0, 3],
+        margin: [depth, 2, 0, 3],
       });
     } else if (block.type === "bullet") {
       content.push({
@@ -385,7 +381,7 @@ export function buildNotePdfDocDefinition(note: { title: string; blocks: Block[]
           ],
         },
         layout: "noBorders",
-        margin: [0, 2, 0, 3],
+        margin: [depth, 2, 0, 3],
       });
     } else if (block.type === "image") {
       const captionText = block.caption || block.text || "";

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { displayNameOf, initialsOf } from "@/hooks/use-auth";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
-  NotebookPen, Network, Repeat,
+  NotebookPen, Network,
   Settings, LogOut, ChevronRight, Trash2, Pin, ShieldCheck,
 } from "lucide-react";
 import {
@@ -16,7 +16,6 @@ import { useMindMaps } from "@/lib/mindmaps";
 import { Logo } from "./Logo";
 
 const workspace = [
-  { title: "Habits & Routines", url: "/habits", icon: Repeat },
   { title: "Notes", url: "/notes", icon: NotebookPen },
   { title: "Mind Maps", url: "/mind-maps", icon: Network },
   { title: "My Private Vault", url: "/vault", icon: ShieldCheck },

@@ -7,6 +7,7 @@ import { AppSidebar } from "@/components/app/AppSidebar";
 import { PreviewBanner } from "@/components/app/PreviewBanner";
 import { MobileBottomNav } from "@/components/app/MobileBottomNav";
 import { Logo } from "@/components/app/Logo";
+import { ThemeToggle } from "@/components/app/ThemeToggle";
 import { useApplySettings, useSettingsQuery } from "@/hooks/use-settings";
 import { DEFAULT_SETTINGS } from "@/lib/settings-shared";
 
@@ -49,16 +50,10 @@ function SignedInShell() {
   const sq = useSettingsQuery();
   const s = sq.data ?? DEFAULT_SETTINGS;
   useApplySettings(s);
-  // Wait briefly for preferences so times and week layout render right the first time (falls back to defaults on error).
-  if (sq.isPending) return <Spinner />;
-  // Remount pages when time-related preferences change so every time label re-renders.
-  const prefsKey = s.time_zone;
-  return <Shell prefsKey={prefsKey} />;
+  return <Shell />;
 }
 
-function Shell({ prefsKey }: { prefsKey: string }) {
-
-
+function Shell() {
   return (
     <SidebarProvider>
       <div className="flex min-h-screen w-full bg-background">
@@ -70,9 +65,10 @@ function Shell({ prefsKey }: { prefsKey: string }) {
               <Logo className="h-6 w-6" />
               <span className="text-[15px] font-semibold tracking-tight">MindDesk</span>
             </div>
+            <ThemeToggle />
           </header>
           <main className="min-w-0 flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
-            <Outlet key={prefsKey} />
+            <Outlet />
           </main>
         </div>
       </div>

@@ -385,6 +385,26 @@ export function arrange(doc: MapDoc, sizeOf: (n: MapNode) => Size, branchId?: st
   return applyPositions(doc, pos);
 }
 
+/**
+ * Automatic layout: positions follow the order of the topics, so nothing has to be dragged into place.
+ * On a standard (two-sided) map each main topic stays on the side of the centre it is already on.
+ */
+export function tidy(doc: MapDoc, sizeOf: (n: MapNode) => Size): MapDoc {
+  const root = rootOf(doc);
+  // The tree layout sorts siblings by coordinate, so hand it their list order.
+  const ranked = { ...doc, nodes: doc.nodes.map((n, i) => (n.parentId ? { ...n, x: i, y: i } : n)) };
+  if (doc.layout !== "radial")
+    return applyPositions(doc, treeLayout(ranked, root.id, doc.layout, sizeOf));
+  const onRight = new Set(doc.nodes.filter((n) => n.x >= root.x).map((n) => n.id));
+  const mains = root.collapsed ? [] : (childrenMap(ranked.nodes).get(root.id) ?? []);
+  const pos = new Map([
+    ...treeLayout(ranked, root.id, "right", sizeOf, mains.filter((n) => onRight.has(n.id))),
+    ...treeLayout(ranked, root.id, "left", sizeOf, mains.filter((n) => !onRight.has(n.id))),
+  ]);
+  pos.set(root.id, { x: root.x, y: root.y });
+  return applyPositions(doc, pos);
+}
+
 export {
   normalizeMindMapImport,
   parseMindMapJson,

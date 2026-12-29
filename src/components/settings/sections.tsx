@@ -1,8 +1,8 @@
 import { isIosApp } from "@/lib/ios-app";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Check, Download, Loader2, Lock, ShieldCheck } from "lucide-react";
+import { ChevronDown, Download, Loader2, Lock, LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,9 +13,8 @@ import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { displayNameOf, initialsOf, meKey, useAuth, type AuthUser } from "@/hooks/use-auth";
 import { useSettings, useUpdateSettings } from "@/hooks/use-settings";
-import { DisplayName, START_PAGES, START_PAGE_LABEL, isTimeZone, type Settings } from "@/lib/settings-shared";
-import { formatTime } from "@/lib/calendar";
-import { Card, Row, Segmented, Toggle } from "./controls";
+import { DisplayName, type Settings } from "@/lib/settings-shared";
+import { Card, Row, Segmented } from "./controls";
 
 function useSet() {
   const m = useUpdateSettings();
@@ -26,7 +25,7 @@ function PreviewNote({ children }: { children: string }) {
   return <p className="rounded-xl border border-dashed px-3 py-2 text-xs text-muted-foreground">{children}</p>;
 }
 
-// ---------------- 1. Profile & Account ----------------
+// ---------------- Account ----------------
 export function ProfileSection() {
   const { user } = useAuth();
   const qc = useQueryClient();
@@ -48,44 +47,37 @@ export function ProfileSection() {
     setError(null);
     save.mutate(r.data);
   }
-  const joined = user?.created_at ? new Date(user.created_at).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }) : null;
   return (
     <div className="space-y-4">
       <Card>
-        <div className="flex items-center gap-4">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xl font-semibold text-primary" aria-hidden>
+        <div className="flex items-center gap-3">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/15 text-base font-semibold text-primary" aria-hidden>
             {initialsOf(name)}
           </div>
           <div className="min-w-0">
-            <p className="truncate text-lg font-semibold">{name}</p>
+            <p className="truncate font-semibold">{name}</p>
             <p className="truncate text-sm text-muted-foreground">{user?.email}</p>
           </div>
         </div>
-      </Card>
-      <Card title="Display name" description="Shown in the menu and on your profile.">
-        <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
-          <Input value={value} maxLength={80} onChange={(e) => setValue(e.target.value)} placeholder={user?.email.split("@")[0]}
-            aria-label="Display name" aria-invalid={!!error} className="h-11 rounded-xl" />
+        <form onSubmit={submit} className="flex gap-2">
+          <Input value={value} maxLength={80} onChange={(e) => setValue(e.target.value)} placeholder="Display name"
+            aria-label="Display name" aria-invalid={!!error} className="h-11 min-w-0 rounded-xl" />
           <Button type="submit" className="h-11 rounded-xl" disabled={save.isPending || value.trim() === (user?.display_name ?? "")}>
             {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
           </Button>
         </form>
         {error && <p className="text-sm text-destructive">{error}</p>}
       </Card>
-      <Card title="Account">
-        <Row label="Email" hint="Changing your email isn't available yet."><span className="text-sm text-muted-foreground">{user?.email}</span></Row>
-        {joined && <Row label="Member since"><span className="text-sm text-muted-foreground">{joined}</span></Row>}
-      </Card>
       {user?.preview && <PreviewNote>Preview Mode: this is a temporary test identity. Name changes last until the page reloads.</PreviewNote>}
     </div>
   );
 }
 
-// ---------------- 2. Appearance & Theme ----------------
+// ---------------- Appearance ----------------
 const THEMES = [
-  { value: "dark", label: "Dark", swatch: ["oklch(0.165 0.004 60)", "oklch(0.195 0.005 60)", "oklch(0.95 0.006 80)"] },
-  { value: "light", label: "Light", swatch: ["oklch(0.985 0.003 80)", "oklch(1 0 0)", "oklch(0.2 0.01 60)"] },
-  { value: "system", label: "System", swatch: ["oklch(0.165 0.004 60)", "oklch(0.985 0.003 80)", "oklch(0.6 0.01 60)"] },
+  { value: "dark", label: "Dark" },
+  { value: "light", label: "Light" },
+  { value: "system", label: "Auto" },
 ] as const;
 const ACCENTS = [
   { value: "gold", label: "Warm Gold", color: "oklch(0.82 0.11 75)" },
@@ -98,137 +90,28 @@ export function AppearanceSection() {
   const s = useSettings();
   const set = useSet();
   return (
-    <div className="space-y-4">
-      <Card title="Theme" description="Applies everywhere right away.">
-        <div role="radiogroup" aria-label="Theme" className="grid grid-cols-3 gap-2 sm:gap-3">
-          {THEMES.map((t) => (
-            <button key={t.value} type="button" role="radio" aria-checked={s.theme === t.value} onClick={() => set("theme", t.value)}
-              className={cn("rounded-xl border p-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                s.theme === t.value ? "border-primary ring-1 ring-primary" : "hover:bg-accent/50")}>
-              {/* Fixed preview swatches: they illustrate each theme regardless of the current one. */}
-              <span className="relative block h-14 overflow-hidden rounded-lg" style={{ background: t.swatch[0] }} aria-hidden>
-                {t.value === "system" && <span className="absolute inset-y-0 right-0 w-1/2" style={{ background: t.swatch[1] }} />}
-                <span className="absolute left-2 top-2 h-2 w-8 rounded-full" style={{ background: t.swatch[2], opacity: 0.8 }} />
-                <span className="absolute left-2 top-6 h-5 w-12 rounded-md" style={{ background: t.value === "system" ? t.swatch[2] : t.swatch[1], opacity: t.value === "system" ? 0.3 : 1 }} />
-              </span>
-              <span className="mt-2 flex items-center justify-between text-sm font-medium">
-                {t.label}{s.theme === t.value && <Check className="h-4 w-4 text-primary" />}
-              </span>
-            </button>
-          ))}
-        </div>
-      </Card>
-      <Card title="Accent colour" description="Buttons, highlights and selected items. Your own topic, event and category colours are never changed.">
-        <div role="radiogroup" aria-label="Accent colour" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {ACCENTS.map((a) => (
-            <button key={a.value} type="button" role="radio" aria-checked={s.accent === a.value} onClick={() => set("accent", a.value)}
-              className={cn("flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                s.accent === a.value ? "border-primary font-medium" : "hover:bg-accent/50")}>
-              <span className="h-4 w-4 shrink-0 rounded-full" style={{ background: a.color }} aria-hidden />
-              <span className="truncate">{a.label}</span>
-            </button>
-          ))}
-        </div>
-      </Card>
-    </div>
-  );
-}
-
-// ---------------- 3. Date & Time ----------------
-export function DateTimeSection() {
-  const s = useSettings();
-  const set = useSet();
-  const zones = useMemo(() => {
-    try { return (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? []; } catch { return []; }
-  }, []);
-  const [tz, setTz] = useState(s.time_zone);
-  const valid = isTimeZone(tz) && tz.trim() !== "";
-  const now = new Date();
-  return (
-    <div className="space-y-4">
-      <Card title="Time zone" description="Used for today's date and habits. Saved history is not changed.">
-        <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); if (valid) set("time_zone", tz.trim()); }}>
-          <Input list="md-zones" value={tz} onChange={(e) => setTz(e.target.value)} aria-label="Time zone" aria-invalid={!valid}
-            className="h-11 rounded-xl" placeholder="Asia/Kolkata" />
-          <datalist id="md-zones">{zones.map((z) => <option key={z} value={z} />)}</datalist>
-          <Button type="submit" className="h-11 rounded-xl" disabled={!valid || tz.trim() === s.time_zone}>Save</Button>
-        </form>
-        {!valid && <p className="text-sm text-destructive">Pick a time zone from the list, e.g. Asia/Kolkata.</p>}
-        <p className="text-xs text-muted-foreground">Now in {s.time_zone}: {formatTime(now, s.time_zone)}</p>
-      </Card>
-    </div>
-  );
-}
-
-// ---------------- 4. Workspace & Layout ----------------
-export function WorkspaceSection() {
-  const s = useSettings();
-  const set = useSet();
-  return (
     <Card>
-      <Row label="Display density" hint="Compact tightens spacing on tablets and computers. Phones keep comfortable touch sizes.">
-        <Segmented label="Display density" value={s.density} onChange={(v) => set("density", v)}
-          options={[{ value: "comfortable", label: "Comfortable" }, { value: "compact", label: "Compact" }]} />
+      <Row label="Theme">
+        <Segmented label="Theme" value={s.theme} onChange={(v) => set("theme", v)} options={THEMES} />
       </Row>
-      <Row label="Opening page" hint="Where MindDesk opens. Links to a specific page still open that page.">
-        <select value={s.start_page} onChange={(e) => set("start_page", e.target.value as Settings["start_page"])} aria-label="Opening page"
-          className="h-10 rounded-xl border bg-background px-3 text-sm">
-          {START_PAGES.map((p) => <option key={p} value={p}>{START_PAGE_LABEL[p]}</option>)}
-        </select>
+      <Row label="Accent colour">
+        <div role="radiogroup" aria-label="Accent colour" className="flex gap-2">
+          {ACCENTS.map((a) => (
+            <button key={a.value} type="button" role="radio" aria-checked={s.accent === a.value} aria-label={a.label} title={a.label}
+              onClick={() => set("accent", a.value)}
+              className={cn("flex h-11 w-11 items-center justify-center rounded-full border-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                s.accent === a.value ? "border-foreground" : "border-transparent")}>
+              <span className="h-7 w-7 rounded-full" style={{ background: a.color }} aria-hidden />
+            </button>
+          ))}
+        </div>
       </Row>
     </Card>
   );
 }
 
-// ---------------- 5. Accessibility ----------------
-const SHORTCUTS: { area: string; items: [string, string][] }[] = [
-  { area: "Notes", items: [["Enter (in title)", "Jump to the first line"], ["Enter", "New line of the same type"], ["Backspace (at start)", "Turn into text / join with the line above"], ["↑ / ↓", "Move between lines"]] },
-  { area: "Mind Maps", items: [["Tab", "Add child topic"], ["Enter", "Add sibling topic"], ["F2 / Space / double-click", "Edit title"], ["Delete / Backspace", "Delete topic or connection"], ["Ctrl/⌘ + D", "Duplicate branch"], [". or /", "Collapse / expand branch"], ["Ctrl/⌘ + Z", "Undo"], ["Ctrl/⌘ + Shift + Z, Ctrl + Y", "Redo"], ["Ctrl/⌘ + F", "Search topics"], ["Esc", "Deselect / cancel"], ["Alt/Option + drag", "Move only this topic"]] },
-  { area: "Everywhere", items: [["Tab / Shift + Tab", "Move between controls"], ["Esc", "Close dialogs and menus"]] },
-];
-
-export function AccessibilitySection() {
-  const s = useSettings();
-  const set = useSet();
-  return (
-    <div className="space-y-4">
-      <Card>
-        <Row label="Text size">
-          <Segmented label="Text size" value={s.text_size} onChange={(v) => set("text_size", v)}
-            options={[{ value: "default", label: "Default" }, { value: "large", label: "Large" }]} />
-        </Row>
-        <Toggle id="sa-motion" label="Reduce motion" hint="Turns off non-essential animation. Your device's reduce-motion setting is always respected."
-          checked={s.reduce_motion} onChange={(v) => set("reduce_motion", v)} />
-        <Toggle id="sa-contrast" label="High contrast" hint="Stronger text, borders and focus outlines."
-          checked={s.high_contrast} onChange={(v) => set("high_contrast", v)} />
-      </Card>
-      <Card title="Keyboard shortcuts">
-        {SHORTCUTS.map((g) => (
-          <div key={g.area}>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{g.area}</p>
-            <dl className="grid grid-cols-[minmax(0,auto)_1fr] gap-x-4 gap-y-1.5 text-sm">
-              {g.items.map(([k, v]) => (
-                <div key={k} className="contents"><dt><kbd className="rounded border bg-muted px-1.5 py-0.5 text-xs">{k}</kbd></dt><dd className="text-muted-foreground">{v}</dd></div>
-              ))}
-            </dl>
-          </div>
-        ))}
-      </Card>
-    </div>
-  );
-}
-
-// ---------------- 6. Data & Backup ----------------
-type Counts = Record<"task_lists" | "tasks" | "notes" | "project_pages" | "projects" | "events" | "plan_activities" | "mind_maps" | "habits" | "routines", number> & { preservation_mode?: boolean };
-const COUNT_LABEL: [keyof Counts, string][] = [
-  ["notes", "Notes"], ["mind_maps", "Mind maps"], ["habits", "Habits"], ["routines", "Routines"],
-];
-// Records from the removed Projects and Calendar screens stay stored; they are listed only when some exist.
-const OLD_COUNT_LABEL: [keyof Counts, string][] = [
-  ["projects", "Old projects (kept)"], ["project_pages", "Old project pages (kept)"], ["events", "Old calendar events (kept)"],
-  ["tasks", "Old tasks (kept)"], ["task_lists", "Old task lists (kept)"], ["plan_activities", "Old planned activities (kept)"],
-];
-
+// ---------------- Data ----------------
+type Counts = Record<"notes" | "mind_maps", number> & { preservation_mode?: boolean };
 export function DataSection() {
   const { user } = useAuth();
   const qc = useQueryClient();
@@ -258,36 +141,19 @@ export function DataSection() {
 
   return (
     <div className="space-y-4">
-      <Card title="Your data" description="What's stored in your account right now.">
-        {counts.isPending ? <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /> : counts.error ? (
-          <p className="text-sm text-destructive">Couldn't load counts. <button className="underline" onClick={() => counts.refetch()}>Retry</button></p>
-        ) : (
-          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {[...COUNT_LABEL, ...OLD_COUNT_LABEL.filter(([k]) => Number(counts.data[k]) > 0)].map(([k, l]) => (
-              <div key={k} className="rounded-xl bg-muted/50 px-3 py-2">
-                <dt className="text-xs text-muted-foreground">{l}</dt>
-                <dd className="text-lg font-semibold tabular-nums">{counts.data[k]}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-      </Card>
-      <Card title="Export my data" description="Downloads a JSON backup (format minddesk-backup, version 1) with notes, mind maps, habits and your preferences (older task, plan, project and calendar records are included too). Passwords and sign-in data are never included.">
+      <Card title="Backup" description={counts.data ? `${counts.data.notes} notes and ${counts.data.mind_maps} mind maps. The download also includes your preferences and older records; passwords are never included.` : "Download everything as a JSON file. Passwords are never included."}>
         <Button onClick={exportData} disabled={exporting} className="h-11 gap-2 rounded-xl">
           {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Export my data
         </Button>
         {user?.preview && <PreviewNote>Preview Mode: the backup contains only this session's temporary test data.</PreviewNote>}
       </Card>
-      <Card title="Import a backup">
-        <p className="text-sm text-muted-foreground">Restoring from a backup isn't available yet. Keep your exported files safe — they'll work with import once it's added.</p>
-      </Card>
-      <Card tone="danger" title="Delete workspace data" description="Permanently deletes all your notes, mind maps, habits and routines, plus hidden old records (tasks, lists, plans, focus history, projects, calendar). Your account, sign-in, preferences, and My Private Vault (passwords & documents) remain safe.">
+      <Card tone="danger" title="Delete workspace data" description="Permanently deletes your notes, mind maps and older hidden records. Your account, preferences and My Private Vault stay safe.">
         <Button variant="destructive" className="h-11 rounded-xl" disabled={!!user?.preview || isPreservationActive} onClick={() => setDelOpen(true)}>
           {isPreservationActive ? "Workspace deletion disabled" : "Delete workspace data…"}
         </Button>
         {isPreservationActive && (
-          <p className="mt-2 text-xs font-medium text-amber-600 dark:text-amber-400">
-            Disabled: Data Preservation Mode is active to safeguard your workspace records from permanent deletion.
+          <p className="text-xs font-medium text-amber-600 dark:text-amber-400">
+            Disabled: Data Preservation Mode is active to protect your records from permanent deletion.
           </p>
         )}
         {user?.preview && <PreviewNote>Not available in Preview Mode.</PreviewNote>}
@@ -312,7 +178,7 @@ function DeleteDataDialog({ open, onOpenChange, onDone, isPreservationActive = t
       <AlertDialogContent className="rounded-2xl">
         <AlertDialogHeader>
           <AlertDialogTitle>Delete workspace data?</AlertDialogTitle>
-          <AlertDialogDescription>This permanently deletes all your notes, mind maps, habits and routines, including hidden old tasks, plans, projects and calendar records. Your account, sign-in, preferences, and My Private Vault (passwords and documents) remain safe. This cannot be undone. Export a backup first if you might need it.</AlertDialogDescription>
+          <AlertDialogDescription>This permanently deletes all your notes and mind maps, including hidden old records from removed sections (habits, tasks, plans, projects, calendar). Your account, sign-in, preferences, and My Private Vault (passwords and documents) remain safe. This cannot be undone. Export a backup first if you might need it.</AlertDialogDescription>
         </AlertDialogHeader>
         {isPreservationActive && (
           <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-600 dark:text-amber-400">
@@ -336,7 +202,7 @@ function DeleteDataDialog({ open, onOpenChange, onDone, isPreservationActive = t
   );
 }
 
-// ---------------- 9. Security & Privacy ----------------
+// ---------------- Password & sign out ----------------
 export function SecuritySection() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
@@ -357,33 +223,30 @@ export function SecuritySection() {
     change.mutate();
   }
   const disabled = !!user?.preview;
+  const [open, setOpen] = useState(false);
   return (
-    <div className="space-y-4">
-      <Card title="Change password">
-        {disabled ? <PreviewNote>Not available in Preview Mode — there is no real account to change.</PreviewNote> : (
-          <form onSubmit={submit} className="space-y-3">
-            <Input type="password" autoComplete="current-password" placeholder="Current password" value={cur} onChange={(e) => setCur(e.target.value)} aria-label="Current password" className="h-11 rounded-xl" />
-            <Input type="password" autoComplete="new-password" placeholder="New password (8+ characters)" value={next} onChange={(e) => setNext(e.target.value)} aria-label="New password" className="h-11 rounded-xl" />
-            <Input type="password" autoComplete="new-password" placeholder="Confirm new password" value={again} onChange={(e) => setAgain(e.target.value)} aria-label="Confirm new password" className="h-11 rounded-xl" />
-            {error && <p className="text-sm text-destructive">{error}</p>}
-            <Button type="submit" className="h-11 gap-2 rounded-xl" disabled={!cur || !next || !again || change.isPending}>
-              {change.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />} Change password
-            </Button>
-          </form>
-        )}
-      </Card>
-      <Card title="Sign out" description="Ends your session on this device.">
-        <Button variant="outline" className="h-11 rounded-xl" onClick={async () => { await signOut(); navigate({ to: "/auth", replace: true }); }}>Sign out</Button>
-      </Card>
-      <Card>
-        <div className="flex gap-3">
-          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-          <p className="text-sm text-muted-foreground">
-            Your workspace is private to your account: every request is checked against your sign-in, and other accounts can't read or change your data.
-            Passwords are stored only as secure one-way hashes.
-          </p>
-        </div>
-      </Card>
-    </div>
+    <Card>
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex min-h-11 w-full items-center gap-2 text-left text-sm font-medium">
+        <Lock className="h-4 w-4 text-muted-foreground" />
+        <span className="flex-1">Change password</span>
+        <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform", open && "rotate-180")} />
+      </button>
+      {open && (disabled ? <PreviewNote>Not available in Preview Mode — there is no real account to change.</PreviewNote> : (
+        <form onSubmit={submit} className="space-y-3">
+          <Input type="password" autoComplete="current-password" placeholder="Current password" value={cur} onChange={(e) => setCur(e.target.value)} aria-label="Current password" className="h-11 rounded-xl" />
+          <Input type="password" autoComplete="new-password" placeholder="New password (8+ characters)" value={next} onChange={(e) => setNext(e.target.value)} aria-label="New password" className="h-11 rounded-xl" />
+          <Input type="password" autoComplete="new-password" placeholder="Confirm new password" value={again} onChange={(e) => setAgain(e.target.value)} aria-label="Confirm new password" className="h-11 rounded-xl" />
+          {error && <p className="text-sm text-destructive">{error}</p>}
+          <Button type="submit" className="h-11 rounded-xl" disabled={!cur || !next || !again || change.isPending}>
+            {change.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Change password"}
+          </Button>
+        </form>
+      ))}
+      <div className="border-t pt-4">
+        <Button variant="outline" className="h-11 gap-2 rounded-xl" onClick={async () => { await signOut(); navigate({ to: "/auth", replace: true }); }}>
+          <LogOut className="h-4 w-4" /> Sign out
+        </Button>
+      </div>
+    </Card>
   );
 }

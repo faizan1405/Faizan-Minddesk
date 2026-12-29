@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, FileDown, FileText, MoreHorizontal, Pencil, Pin, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, FileDown, FileText, FolderInput, MoreHorizontal, Pencil, Pin, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { ancestors, descendantCount, pageTitle, usePageActions, type PageFull, type PageMeta } from "@/lib/pages";
@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/context-menu";
 import { TextPromptDialog } from "@/components/app/TextPromptDialog";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
+import { MoveNoteDialog } from "./MoveNoteDialog";
 
 export type Scope = { kind: "notes" };
 
@@ -74,6 +75,7 @@ export function PageTree({
         onDeleted={onDeleted}
         onNavigate={onNavigate}
         descendants={descendantCount(pages, p.id)}
+        pages={pages}
       >
         {open.has(p.id) && render(p.id, depth + 1)}
       </TreeRow>
@@ -84,16 +86,17 @@ export function PageTree({
 }
 
 function TreeRow({
-  page, scope, depth, hasKids, isOpen, active, onToggle, onAddChild, onDeleted, onNavigate, descendants, children,
+  page, scope, depth, hasKids, isOpen, active, onToggle, onAddChild, onDeleted, onNavigate, descendants, pages, children,
 }: {
   page: PageMeta; scope: Scope; depth: number; hasKids: boolean; isOpen: boolean; active: boolean;
   onToggle: () => void; onAddChild: () => void; onDeleted: (id: string) => void; onNavigate?: (() => void) | undefined;
-  descendants: number; children: ReactNode;
+  descendants: number; pages: PageMeta[]; children: ReactNode;
 }) {
   const { renamePage, deletePage, togglePinPage } = usePageActions();
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [moving, setMoving] = useState(false);
 
   const handleExportPdf = async () => {
     if (exporting) return;
@@ -165,6 +168,10 @@ function TreeRow({
               <Plus className="mr-2 h-4 w-4 text-muted-foreground" />
               <span>Add subpage</span>
             </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setMoving(true)}>
+              <FolderInput className="mr-2 h-4 w-4 text-muted-foreground" />
+              <span>Move to…</span>
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem disabled={exporting} onSelect={handleExportPdf}>
               <FileDown className="mr-2 h-4 w-4 text-primary" />
@@ -192,6 +199,10 @@ function TreeRow({
           <Plus className="mr-2 h-4 w-4 text-muted-foreground" />
           <span>Add subpage</span>
         </ContextMenuItem>
+        <ContextMenuItem onSelect={() => setMoving(true)}>
+          <FolderInput className="mr-2 h-4 w-4 text-muted-foreground" />
+          <span>Move to…</span>
+        </ContextMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem disabled={exporting} onSelect={handleExportPdf}>
           <FileDown className="mr-2 h-4 w-4 text-primary" />
@@ -206,6 +217,7 @@ function TreeRow({
     </ContextMenu>
       {children}
 
+      <MoveNoteDialog page={page} pages={pages} open={moving} onOpenChange={setMoving} />
       <TextPromptDialog open={renaming} onOpenChange={setRenaming} title="Rename page" initial={page.title}
         placeholder="Untitled" onSubmit={(v) => renamePage.mutateAsync({ id: page.id, title: v })} />
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={`Delete "${pageTitle(page)}"?`}

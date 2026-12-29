@@ -13,6 +13,10 @@ export type PageMeta = {
   version: number;
   created_at: string;
   updated_at: string;
+  // Present on the list endpoint.
+  preview?: string | undefined;
+  check_done?: number | undefined;
+  check_total?: number | undefined;
 };
 export type PageFull = PageMeta & { content: PageContent };
 
@@ -82,7 +86,18 @@ export function usePageActions() {
     onError: fail("Couldn't delete page"),
   });
 
+  const movePage = useMutation({
+    mutationFn: ({ id, parentId }: { id: string; parentId: string | null }) =>
+      api<PageMeta>(`/api/pages/${id}`, { method: "PATCH", body: { parent_id: parentId } }),
+    onSuccess: () => {
+      refreshPages();
+      toast.success("Note moved");
+    },
+    onError: fail("Couldn't move note"),
+  });
+
   return {
+    movePage,
     createPage,
     renamePage,
     togglePinPage,

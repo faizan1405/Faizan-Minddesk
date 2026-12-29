@@ -2,17 +2,8 @@
 // Never imported by production builds. Data lives in memory and resets on page reload.
 // It starts empty.
 import { DocSchema, newDoc } from "@/lib/mindmap-doc";
-import {
-  HabitInput,
-  HabitPatch,
-  OrderInput,
-  RoutineInput,
-  RoutinePatch,
-  completionError,
-  isDateKey,
-  todayIn,
-} from "@/lib/habits-shared";
-import { emptyContent } from "@/lib/page-content";
+import { emptyContent, parseContent } from "@/lib/page-content";
+import { summarizeBlocks } from "@/lib/note-text";
 import { DisplayName, SettingsPatch, parseSettings, type Settings } from "@/lib/settings-shared";
 
 type Res = { status: number; data: unknown };
@@ -392,7 +383,12 @@ function handlePreviewRequest(
   switch (route) {
     // ---- task lists ----
     case "GET /pages":
-      return ok(sortPos(db.pages));
+      return ok(
+        sortPos(db.pages).map((pg) => ({
+          ...pg,
+          ...summarizeBlocks(parseContent(JSON.stringify(db.pageContent.get(pg.id) ?? null)).blocks),
+        })),
+      );
     case "POST /pages": {
       let projectId = (b["project_id"] as string | null | undefined) ?? null;
       if (b["parent_id"]) {
@@ -435,6 +431,12 @@ function handlePreviewRequest(
       const patchData: Record<string, unknown> = {};
       if (b["title"] !== undefined) patchData["title"] = b["title"];
       if (b["is_pinned"] !== undefined) patchData["is_pinned"] = Boolean(b["is_pinned"]);
+      if (b["parent_id"] !== undefined) {
+        const to = b["parent_id"] as string | null;
+        if (to && descendants(db.pages, id, "parent_id").includes(to))
+          return err(400, "A note can't be moved inside itself");
+        patchData["parent_id"] = to;
+      }
       return ok(touch(r, patchData));
     }
     case "DELETE /pages/:x": {
@@ -442,116 +444,6 @@ function handlePreviewRequest(
       const ids = new Set(descendants(db.pages, id, "parent_id"));
       remove(db.pages, (r) => ids.has(r.id));
       return ok({ ok: true });
-    }
-  }
-
-  // ---- habits & routines (same validation as the server) ----
-  if (p[1] === "habits" || p[1] === "routines") {
-    const hid = p[2] ?? "";
-    const bad = (r: { success: boolean; error?: { issues: { message: string }[] } }) =>
-      err(400, r.error?.issues[0]?.message ?? "Invalid input");
-    const sorted = (rows: Row[]) => sortPos(rows);
-    if (p[1] === "routines") {
-      if (!hid && method === "POST") {
-        const r = RoutineInput.safeParse(b);
-        if (!r.success) return bad(r);
-        const row = {
-          id: uid(),
-          title: r.data.title,
-          position: Date.now(),
-          collapsed: false,
-          created_at: now(),
-          updated_at: now(),
-        };
-        db.routines.push(row);
-        return ok(row, 201);
-      }
-      const rt = find(db.routines, hid);
-      if (!rt) return err(404, "Routine not found");
-      if (method === "PATCH") {
-        const r = RoutinePatch.safeParse(b);
-        if (!r.success) return bad(r);
-        return ok(touch(rt, r.data));
-      }
-      if (method === "DELETE") {
-        for (const x of db.habits)
-          if (x["routine_id"] === hid) touch(x, { routine_id: null, position: Date.now() });
-        remove(db.routines, (x) => x.id === hid);
-        return ok({ ok: true });
-      }
-    }
-    if (p[1] === "habits") {
-      if (!hid && method === "GET")
-        return ok({ habits: sorted(db.habits), routines: sorted(db.routines) });
-      if (!hid && method === "POST") {
-        const r = HabitInput.safeParse(b);
-        if (!r.success) return bad(r);
-        if (r.data.routine_id && !find(db.routines, r.data.routine_id))
-          return err(404, "Routine not found");
-        const row = {
-          id: uid(),
-          routine_id: r.data.routine_id ?? null,
-          title: r.data.title,
-          description: r.data.description?.trim() || null,
-          color: r.data.color,
-          repeat_days: r.data.repeat_days,
-          position: Date.now(),
-          start_date: r.data.start_date ?? todayIn(),
-          completions: [] as string[],
-          created_at: now(),
-          updated_at: now(),
-        };
-        db.habits.push(row);
-        return ok(row, 201);
-      }
-      if (hid === "order" && method === "PUT") {
-        const r = OrderInput.safeParse(b);
-        if (!r.success) return bad(r);
-        if (r.data.routine_id && !find(db.routines, r.data.routine_id))
-          return err(404, "Routine not found");
-        if (r.data.habit_ids.some((id) => !find(db.habits, id))) return err(404, "Habit not found");
-        r.data.habit_ids.forEach((id, i) =>
-          touch(find(db.habits, id)!, { routine_id: r.data.routine_id, position: i + 1 }),
-        );
-        return ok({ ok: true });
-      }
-      const hb = find(db.habits, hid);
-      if (!hb) return err(404, "Habit not found");
-      if (p[3] === "completions") {
-        const date = p[4] ?? "";
-        const list = hb["completions"] as string[];
-        if (method === "PUT") {
-          const msg = completionError(hb as never, date);
-          if (msg) return err(400, msg);
-          if (!list.includes(date)) list.push(date);
-          return ok({ habit_id: hid, date, completed: true });
-        }
-        if (method === "DELETE") {
-          if (!isDateKey(date)) return err(400, "Invalid date");
-          hb["completions"] = list.filter((d) => d !== date);
-          return ok({ habit_id: hid, date, completed: false });
-        }
-      }
-      if (method === "PATCH") {
-        const r = HabitPatch.safeParse(b);
-        if (!r.success) return bad(r);
-        if (r.data.routine_id && !find(db.routines, r.data.routine_id))
-          return err(404, "Routine not found");
-        const moving = r.data.routine_id !== undefined && r.data.routine_id !== hb["routine_id"];
-        return ok(
-          touch(hb, {
-            ...r.data,
-            ...(r.data.description !== undefined
-              ? { description: r.data.description?.trim() || null }
-              : {}),
-            ...(moving ? { position: Date.now() } : {}),
-          }),
-        );
-      }
-      if (method === "DELETE") {
-        remove(db.habits, (x) => x.id === hid);
-        return ok({ ok: true });
-      }
     }
   }
 

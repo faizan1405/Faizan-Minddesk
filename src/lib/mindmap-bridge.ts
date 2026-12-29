@@ -410,7 +410,7 @@ export function pageContentToMindMap(title: string, content: PageContent): NoteT
     // B. Lists (Bullet, Number, Check)
     if (b.type === "bullet" || b.type === "number" || b.type === "check") {
       const leadingSpaces = (b.text || "").match(/^(\s*)/)?.[1]?.length ?? 0;
-      const indentLevel = Math.floor(leadingSpaces / 2);
+      const indentLevel = b.indent ?? Math.floor(leadingSpaces / 2);
       const defaultParent = currentL3Id ?? currentL2Id ?? currentL1Id ?? rootId;
 
       let parent = defaultParent;

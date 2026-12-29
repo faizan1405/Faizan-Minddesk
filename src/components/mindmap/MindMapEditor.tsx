@@ -3,7 +3,6 @@ import {
   Background,
   BackgroundVariant,
   MarkerType,
-  MiniMap,
   ReactFlow,
   ReactFlowProvider,
   getNodesBounds,
@@ -22,26 +21,26 @@ import {
   ChevronDown,
   ChevronUp,
   CornerDownRight,
-  Crosshair,
-  Download,
   FileText,
   Keyboard,
-  LayoutGrid,
+  List,
   Loader2,
   Lock,
   LockOpen,
   Maximize,
   Minus,
   MoreHorizontal,
+  Network,
   NotebookPen,
+  Palette,
+  Pencil,
   Pin,
   Plus,
   Redo2,
-  RotateCcw,
   Search,
-  SlidersHorizontal,
   Trash2,
   Undo2,
+  Columns2,
   X,
 } from "lucide-react";
 import { toPng, toSvg } from "html-to-image";
@@ -70,26 +69,34 @@ import {
   LAYOUTS,
   LAYOUT_LABEL,
   MAP_COLORS,
-  arrange,
   branchIds,
-  childSpot,
   childrenMap,
   estimateSize,
   hiddenIds,
-  makeNode,
   newId,
   rootOf,
   siblingSpot,
+  tidy,
   type Layout,
   type MapDoc,
   type MapNode,
   type Size,
 } from "@/lib/mindmap-doc";
-import { FloatingEdge, MapCtx, TopicNode, colorVar, type TopicRFNode } from "./parts";
+import {
+  addChildTopic,
+  addSiblingTopic,
+  moveInside,
+  paintBranch,
+  removeTopic,
+  visualOrder,
+} from "@/lib/mindmap-outline";
+import { useSettings } from "@/hooks/use-settings";
+import { resolveTheme } from "@/lib/prefs-runtime";
+import { FloatingEdge, MapCtx, TopicNode, colorVar, fillFor, type TopicRFNode } from "./parts";
+import { OutlineView } from "./OutlineView";
+import { TopicBar, TopicButton } from "./TopicBar";
 import { NodePanel, type NodeActions, type PanelTab } from "./NodePanel";
-import { ContextToolbar } from "./ContextToolbar";
 import { ExportMindMapDialog } from "./ExportMindMapDialog";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { isIosApp } from "@/lib/ios-app";
 import { versionOfOwnSave } from "@/lib/own-save";
 import { cn } from "@/lib/utils";
@@ -98,7 +105,18 @@ const nodeTypes = { topic: TopicNode };
 const edgeTypes = { floating: FloatingEdge };
 const HISTORY_LIMIT = 100;
 type Status = "saved" | "saving" | "error" | "conflict";
-const BRANCH_COLORS = MAP_COLORS.filter((c) => c !== "default" && c !== "gray");
+type View = "list" | "map" | "both";
+const VIEW_KEY = "minddesk.mm-view";
+const WIDE = "(min-width: 1024px)";
+const readView = (): View => {
+  try {
+    const v = window.localStorage.getItem(VIEW_KEY);
+    if (v === "list" || v === "map" || v === "both") return v;
+  } catch {
+    /* storage blocked */
+  }
+  return window.matchMedia?.(WIDE).matches ? "both" : "list";
+};
 
 export function MindMapEditor(props: { map: MindMapFull }) {
   return (
@@ -112,7 +130,8 @@ function Editor({ map }: { map: MindMapFull }) {
   const rf = useReactFlow();
   const isMobile = useIsMobile();
   const navigate = useNavigate();
-  const [doc, setDocState] = useState<MapDoc>(map.data);
+  // The list and automatic layout follow the order topics are in on screen.
+  const [doc, setDocState] = useState<MapDoc>(() => visualOrder(map.data));
   const docRef = useRef(doc);
   const [title, setTitle] = useState(map.title);
   const [isExportingNote, setIsExportingNote] = useState(false);
@@ -128,7 +147,33 @@ function Editor({ map }: { map: MindMapFull }) {
   const [connectFrom, setConnectFrom] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const [inspector, setInspector] = useState<PanelTab | null>(null);
-  const [dragging, setDragging] = useState(false);
+  const theme = resolveTheme(useSettings().theme);
+  const [chosenView, setChosenView] = useState<View>(readView);
+  const [wide, setWide] = useState(() => !!window.matchMedia?.(WIDE).matches);
+  useEffect(() => {
+    const mq = window.matchMedia?.(WIDE);
+    if (!mq) return;
+    const on = () => setWide(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  // Side by side needs a wide screen.
+  const view: View = chosenView === "both" && !wide ? "list" : chosenView;
+  const showList = view !== "map";
+  const showMap = view !== "list";
+  const changeView = (v: View) => {
+    setChosenView(v);
+    setEditingId(null);
+    setInspector(null);
+    try {
+      window.localStorage.setItem(VIEW_KEY, v);
+    } catch {
+      /* storage blocked */
+    }
+  };
+  const [colorsOpen, setColorsOpen] = useState(false);
+  // Positions are only rewritten once you change something, never just by opening a map.
+  const edited = useRef(false);
   // Opening the inspector only moves the camera (never topics) so the selected topic stays visible beside it.
   useEffect(() => {
     if (!inspector || isMobile || !selectedId || !wrapRef.current) return;
@@ -154,6 +199,13 @@ function Editor({ map }: { map: MindMapFull }) {
   const [query, setQuery] = useState("");
   const [hit, setHit] = useState(0);
   const [, bump] = useState(0);
+  // Beside the list you can't pan while typing, so keep the whole map in view.
+  const fitCount = view === "both" ? doc.nodes.length : 0;
+  useEffect(() => {
+    if (!showMap) return;
+    const t = setTimeout(() => void rf.fitView({ padding: 0.2, maxZoom: 1.1, duration: 200 }), 150);
+    return () => clearTimeout(t);
+  }, [rf, showMap, view, fitCount]);
   const wrapRef = useRef<HTMLDivElement>(null);
   const pending = useRef("");
   // Mirrors editingId synchronously so keys typed right after Tab/Enter (before re-render) are buffered.
@@ -213,7 +265,11 @@ function Editor({ map }: { map: MindMapFull }) {
         const sent = unanswered.current;
         unanswered.current = null;
         inFlight.current = true;
-        const own = await versionOfOwnSave<MindMapFull>(`/api/mind-maps/${map.id}`, sent, (m) => m.data);
+        const own = await versionOfOwnSave<MindMapFull>(
+          `/api/mind-maps/${map.id}`,
+          sent,
+          (m) => m.data,
+        );
         inFlight.current = false;
         if (own !== null) {
           version.current = own;
@@ -321,6 +377,16 @@ function Editor({ map }: { map: MindMapFull }) {
       bump((x) => x + 1);
     },
     [setDoc],
+  );
+
+  /** Every change to topics goes through here: it re-arranges the map and keeps undo history. */
+  const change = useCallback(
+    (next: MapDoc, key?: string) => {
+      if (isLockedRef.current) return;
+      edited.current = true;
+      commit(tidy(next, sizeOf), key);
+    },
+    [commit, sizeOf],
   );
 
   const undo = useCallback(() => {
@@ -458,7 +524,17 @@ function Editor({ map }: { map: MindMapFull }) {
             changed = true;
           }
         }
-      if (changed) setSizeTick((x) => x + 1);
+      if (changed) {
+        setSizeTick((x) => x + 1);
+        if (edited.current && !drag.current && !isLockedRef.current) {
+          const d = docRef.current;
+          const next = tidy(d, sizeOf);
+          const moved = next.nodes.some(
+            (n, i) => Math.abs(n.x - d.nodes[i]!.x) > 0.5 || Math.abs(n.y - d.nodes[i]!.y) > 0.5,
+          );
+          if (moved) setDoc(next);
+        }
+      }
       const g = drag.current;
       for (const c of changes)
         if (c.type === "position" && c.position && g && !isLockedRef.current) {
@@ -480,7 +556,7 @@ function Editor({ map }: { map: MindMapFull }) {
           });
         }
     },
-    [setDoc],
+    [setDoc, sizeOf],
   );
 
   // ---------- operations ----------
@@ -489,71 +565,56 @@ function Editor({ map }: { map: MindMapFull }) {
     setSelectedLink(null);
   };
 
+  const startTopic = useCallback(
+    (r: { doc: MapDoc; id: string }) => {
+      change(r.doc);
+      pending.current = "";
+      editingRef.current = r.id;
+      select(r.id);
+      setEditingId(r.id);
+      setColorsOpen(false);
+      // Bring the new topic into view if it landed outside the screen.
+      setTimeout(() => {
+        const box = wrapRef.current?.getBoundingClientRect();
+        const el = wrapRef.current?.querySelector(`.react-flow__node[data-id="${r.id}"]`);
+        const at = el?.getBoundingClientRect();
+        if (
+          box &&
+          at &&
+          (at.left < box.left || at.right > box.right || at.top < box.top || at.bottom > box.bottom)
+        )
+          void rf.fitView({ padding: 0.2, maxZoom: 1.1, duration: 250 });
+      }, 80);
+    },
+    [change, rf],
+  );
+
   const addChild = useCallback(
     (parentId: string) => {
       if (isLockedRef.current) return;
-      let d = docRef.current;
-      const parent = d.nodes.find((n) => n.id === parentId);
-      if (!parent) return;
-      if (parent.collapsed)
-        d = {
-          ...d,
-          nodes: d.nodes.map((n) => (n.id === parentId ? { ...n, collapsed: false } : n)),
-        };
-      const depth1 = parent.parentId === null;
-      const color = depth1
-        ? BRANCH_COLORS[(childrenMap(d.nodes).get(parentId)?.length ?? 0) % BRANCH_COLORS.length]!
-        : parent.color;
-      const draft = makeNode({ parentId, x: 0, y: 0, color, size: depth1 ? "m" : "s" });
-      const spot = childSpot(
-        d,
-        d.nodes.find((n) => n.id === parentId)!,
-        sizeOf,
-        estimateSize(draft),
-      );
-      const node = { ...draft, ...spot };
-      commit({ ...d, nodes: [...d.nodes, node] });
-      pending.current = "";
-      editingRef.current = node.id;
-      select(node.id);
-      setEditingId(node.id);
+      startTopic(addChildTopic(docRef.current, parentId));
     },
-    [commit, sizeOf],
+    [startTopic],
   );
 
   const addSibling = useCallback(
     (id: string) => {
       if (isLockedRef.current) return;
-      const d = docRef.current;
-      const n = d.nodes.find((x) => x.id === id);
-      if (!n) return;
-      if (!n.parentId) return addChild(id);
-      const draft = makeNode({ parentId: n.parentId, x: 0, y: 0, color: n.color, size: n.size });
-      const node = { ...draft, ...siblingSpot(d, n, sizeOf, estimateSize(draft)) };
-      commit({ ...d, nodes: [...d.nodes, node] });
-      pending.current = "";
-      editingRef.current = node.id;
-      select(node.id);
-      setEditingId(node.id);
+      startTopic(addSiblingTopic(docRef.current, id));
     },
-    [addChild, commit, sizeOf],
+    [startTopic],
   );
 
   const removeNode = useCallback(
     (id: string) => {
-      if (isLockedRef.current) return;
       const d = docRef.current;
-      const n = d.nodes.find((x) => x.id === id);
-      if (!n?.parentId) return;
-      const gone = new Set(branchIds(d.nodes, id));
-      commit({
-        ...d,
-        nodes: d.nodes.filter((x) => !gone.has(x.id)),
-        links: d.links.filter((l) => !gone.has(l.source) && !gone.has(l.target)),
-      });
-      select(n.parentId);
+      const next = removeTopic(d, id);
+      if (!next || isLockedRef.current) return;
+      const parentId = d.nodes.find((x) => x.id === id)!.parentId;
+      change(next);
+      select(parentId);
     },
-    [commit],
+    [change],
   );
 
   const duplicate = useCallback(
@@ -580,19 +641,22 @@ function Editor({ map }: { map: MindMapFull }) {
       const links = d.links
         .filter((l) => remap.has(l.source) && remap.has(l.target))
         .map((l) => ({ id: newId(), source: remap.get(l.source)!, target: remap.get(l.target)! }));
-      commit({ ...d, nodes: [...d.nodes, ...copies], links: [...d.links, ...links] });
+      change({ ...d, nodes: [...d.nodes, ...copies], links: [...d.links, ...links] });
       select(remap.get(id)!);
     },
-    [commit, sizeOf],
+    [change, sizeOf],
   );
 
   const update = useCallback(
     (id: string, patch: Partial<MapNode>, key?: string) => {
       if (isLockedRef.current) return;
       const d = docRef.current;
-      commit({ ...d, nodes: d.nodes.map((n) => (n.id === id ? { ...n, ...patch } : n)) }, key);
+      // The box changes size with its text, so forget the old measurement.
+      if (patch.title !== undefined || patch.size !== undefined || patch.icon !== undefined)
+        sizes.current.delete(id);
+      change({ ...d, nodes: d.nodes.map((n) => (n.id === id ? { ...n, ...patch } : n)) }, key);
     },
-    [commit],
+    [change],
   );
 
   const toggleCollapse = useCallback(
@@ -618,20 +682,9 @@ function Editor({ map }: { map: MindMapFull }) {
     [update],
   );
 
-  const doArrange = useCallback(
-    (branch?: string) => {
-      if (isLockedRef.current) return;
-      commit(arrange(docRef.current, sizeOf, branch));
-      toast.success(branch ? "Branch arranged" : "Map arranged", {
-        action: { label: "Undo", onClick: undo },
-      });
-    },
-    [commit, sizeOf, undo],
-  );
-
   const setLayout = (l: Layout) => {
     if (isLockedRef.current) return;
-    commit(arrange({ ...docRef.current, layout: l }, sizeOf));
+    change({ ...docRef.current, layout: l });
     setTimeout(() => rf.fitView({ padding: 0.2, duration: 300 }), 50);
     toast.success(`Layout: ${LAYOUT_LABEL[l]}`, { action: { label: "Undo", onClick: undo } });
   };
@@ -661,17 +714,15 @@ function Editor({ map }: { map: MindMapFull }) {
   };
 
   // ---------- drag: moves the whole branch (Alt/Option = only this topic); drop on a topic to reparent ----------
-  const onNodeDragStart: OnNodeDrag<TopicRFNode> = (e, node) => {
+  const onNodeDragStart: OnNodeDrag<TopicRFNode> = (_e, node) => {
     if (isLockedRef.current) return;
-    const alt = "altKey" in e && (e as MouseEvent).altKey;
     drag.current = {
-      ids: new Set(alt ? [node.id] : branchIds(docRef.current.nodes, node.id)),
+      ids: new Set(branchIds(docRef.current.nodes, node.id)),
       moved: false,
       snapshot: docRef.current,
       historyPushed: false,
     };
     select(node.id);
-    setDragging(true);
   };
   const onNodeDrag: OnNodeDrag<TopicRFNode> = (e, node) => {
     if (isLockedRef.current) return;
@@ -697,66 +748,36 @@ function Editor({ map }: { map: MindMapFull }) {
     }
   };
   const onNodeDragStop: OnNodeDrag<TopicRFNode> = (_e, node) => {
-    if (isLockedRef.current) {
-      drag.current = null;
-      setDragging(false);
-      return;
-    }
     const g = drag.current;
     drag.current = null;
-    setDragging(false);
     const target = dropRef.current;
     dropRef.current = null;
     setDropTarget(null);
-    if (!g || !g.moved) return;
+    if (isLockedRef.current || !g || !g.moved) return;
     const d = docRef.current;
     const n = d.nodes.find((x) => x.id === node.id);
-    if (!target || !n?.parentId) {
+    if (!n?.parentId) {
       bump((x) => x + 1);
       return;
     }
-    const branch = new Set(branchIds(d.nodes, n.id));
-    if (branch.has(target)) {
-      toast.error("A topic can't be moved inside its own branch");
-      return;
+    edited.current = true;
+    if (target) {
+      // Dropped on a topic: move the branch inside it (on the centre, keep the side you dropped it on).
+      const moved = moveInside(d, n.id, target, target === rootOf(d).id ? n.x : undefined);
+      if (!moved) {
+        toast.error("A topic can't be moved inside its own branch");
+        return;
+      }
+      setDoc(tidy(moved, sizeOf));
+      const parent = moved.nodes.find((x) => x.id === target)!;
+      toast.success(`Moved under "${parent.title || "topic"}"`, {
+        action: { label: "Undo", onClick: undo },
+      });
+    } else {
+      // Dropped on empty space: take the new order (and side), then tidy.
+      setDoc(tidy(visualOrder(d), sizeOf));
     }
-    const reparented = {
-      ...d,
-      nodes: d.nodes.map((x) =>
-        x.id === n.id
-          ? {
-              ...x,
-              parentId: target,
-              ...(x.color !== "default" && d.nodes.find((p) => p.id === target)?.parentId
-                ? { color: d.nodes.find((p) => p.id === target)!.color }
-                : {}),
-            }
-          : x,
-      ),
-    };
-    const parent = reparented.nodes.find((x) => x.id === target)!;
-    const withoutBranch = {
-      ...reparented,
-      nodes: reparented.nodes.filter((x) => !branch.has(x.id)),
-    };
-    const spot = childSpot(withoutBranch, parent, sizeOf, sizeOf(n));
-    const dx = spot.x - n.x,
-      dy = spot.y - n.y;
-    const finalDoc = {
-      ...reparented,
-      nodes: reparented.nodes.map((x) =>
-        branch.has(x.id) ? { ...x, x: x.x + dx, y: x.y + dy } : x,
-      ),
-    };
-    if (parent.collapsed)
-      finalDoc.nodes = finalDoc.nodes.map((x) =>
-        x.id === parent.id ? { ...x, collapsed: false } : x,
-      );
-    setDoc(finalDoc);
     bump((x) => x + 1);
-    toast.success(`Moved under "${parent.title || "topic"}"`, {
-      action: { label: "Undo", onClick: undo },
-    });
   };
 
   // ---------- view ----------
@@ -785,7 +806,7 @@ function Editor({ map }: { map: MindMapFull }) {
         anc.add(cur);
         cur = d.nodes.find((x) => x.id === cur)?.parentId ?? null;
       }
-      commit({
+      change({
         ...d,
         nodes: d.nodes.map((x) => (anc.has(x.id) && x.collapsed ? { ...x, collapsed: false } : x)),
       });
@@ -793,19 +814,6 @@ function Editor({ map }: { map: MindMapFull }) {
     select(m.id);
     setTimeout(() => focusNode(m.id), 30);
   };
-  const resetView = () => {
-    const s = sizeOf(root);
-    const el = wrapRef.current!;
-    rf.setViewport(
-      {
-        x: el.clientWidth / 2 - (root.x + s.w / 2),
-        y: el.clientHeight / 2 - (root.y + s.h / 2),
-        zoom: 1,
-      },
-      { duration: 300 },
-    );
-  };
-
   // ---------- export ----------
   const download = (href: string, name: string) => {
     const a = document.createElement("a");
@@ -881,6 +889,13 @@ function Editor({ map }: { map: MindMapFull }) {
     }
   };
 
+  /** Pictures are taken from the map, so show it first. */
+  const withMap = (fn: () => void) => {
+    if (showMap) return fn();
+    changeView("map");
+    setTimeout(fn, 600);
+  };
+
   // ---------- keyboard ----------
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -944,6 +959,8 @@ function Editor({ map }: { map: MindMapFull }) {
         removeLink(selectedLink);
         return;
       }
+      // Topic shortcuts belong to the map; the list handles its own keys.
+      if (!showMap || (t && t !== document.body && !wrapRef.current?.contains(t))) return;
       const sel = selectedId;
       if (!sel) return;
       if (e.key === "Tab") {
@@ -997,10 +1014,10 @@ function Editor({ map }: { map: MindMapFull }) {
         },
         toggleCollapse: () => toggleCollapse(sel.id),
         connect: () => {
+          if (!showMap) changeView("map");
           setConnectFrom(sel.id);
           setInspector(null);
         },
-        arrangeBranch: () => doArrange(sel.id),
       }
     : null;
   const ctx = useMemo(
@@ -1019,10 +1036,16 @@ function Editor({ map }: { map: MindMapFull }) {
   );
 
   return (
-    <div className="ios-fill flex h-[calc(100dvh-3.5rem)] flex-col">
+    <div className="ios-fill flex h-[calc(100dvh-8rem-env(safe-area-inset-bottom))] flex-col md:h-[calc(100dvh-3.5rem)]">
       {/* toolbar */}
-      <div className="flex flex-wrap items-center gap-1.5 border-b bg-background px-2 py-2 md:px-3">
-        <Button asChild variant="ghost" size="icon" aria-label="Back to mind maps">
+      <div className="flex items-center gap-1 border-b bg-background px-1.5 py-1.5 md:px-3">
+        <Button
+          asChild
+          variant="ghost"
+          size="icon"
+          className="shrink-0"
+          aria-label="Back to mind maps"
+        >
           <Link to="/mind-maps">
             <ArrowLeft className="h-4 w-4" />
           </Link>
@@ -1037,87 +1060,64 @@ function Editor({ map }: { map: MindMapFull }) {
           readOnly={isLocked}
           onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
           className={cn(
-            "h-8 w-36 border-transparent bg-transparent font-medium shadow-none md:w-56",
+            "h-9 min-w-0 flex-1 border-transparent bg-transparent px-2 font-medium shadow-none md:max-w-64",
             !isLocked ? "hover:border-border" : "cursor-default opacity-85",
           )}
         />
         {isLocked ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-600 dark:text-amber-400 select-none">
-            <Lock className="h-3 w-3" />
-            <span>Locked</span>
-          </span>
+          <button
+            type="button"
+            onClick={toggleLock}
+            disabled={lockLoading}
+            aria-label="Unlock Mind Map"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-600 dark:text-amber-400"
+          >
+            <Lock className="h-3 w-3" /> Locked
+          </button>
         ) : (
-          <SaveBadge
-            status={status}
-            onRetry={() => {
-              setStatus("saving");
-              void flush();
-            }}
-          />
+          <span className="shrink-0">
+            <SaveBadge
+              status={status}
+              onRetry={() => {
+                setStatus("saving");
+                void flush();
+              }}
+            />
+          </span>
         )}
-        <div className="ml-auto flex items-center gap-1">
-          <TooltipProvider delayDuration={200}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant={isLocked ? "secondary" : "ghost"}
-                  size="icon"
-                  aria-label={isLocked ? "Unlock Mind Map" : "Lock Mind Map"}
-                  title={isLocked ? "Unlock Mind Map" : "Lock Mind Map"}
-                  disabled={lockLoading}
-                  onClick={toggleLock}
+        <div className="ml-auto flex shrink-0 items-center gap-0.5 md:gap-1">
+          <div role="group" aria-label="View" className="flex rounded-lg border p-0.5">
+            {(
+              [
+                ["list", "List", List],
+                ["both", "Both", Columns2],
+                ["map", "Map", Network],
+              ] as const
+            )
+              .filter(([v]) => v !== "both" || wide)
+              .map(([v, label, Icon]) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={view === v}
+                  aria-label={`${label} view`}
+                  onClick={() => changeView(v)}
                   className={cn(
-                    "relative transition-all duration-200",
-                    isLocked &&
-                      "border border-amber-500/30 bg-amber-500/10 text-amber-600 hover:bg-amber-500/20 hover:text-amber-700 dark:text-amber-400 dark:hover:text-amber-300",
+                    "flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors",
+                    view === v
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  {lockLoading ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : isLocked ? (
-                    <Lock className="h-4 w-4 transition-transform duration-200" />
-                  ) : (
-                    <LockOpen className="h-4 w-4 text-muted-foreground transition-transform duration-200" />
-                  )}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">
-                {isLocked ? "Unlock Mind Map" : "Lock Mind Map"}
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-
-          <TooltipProvider delayDuration={200}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant={isPinned ? "secondary" : "ghost"}
-                  size="icon"
-                  aria-label={isPinned ? "Unpin Mind Map" : "Pin Mind Map"}
-                  title={isPinned ? "Unpin Mind Map" : "Pin Mind Map"}
-                  disabled={pinLoading}
-                  onClick={togglePin}
-                  className={cn(
-                    "relative transition-all duration-200",
-                    isPinned && "border border-primary/30 bg-primary/10 text-primary hover:bg-primary/20",
-                  )}
-                >
-                  {isPinned ? (
-                    <Pin className="h-4 w-4 fill-primary/20 rotate-45 text-primary" />
-                  ) : (
-                    <Pin className="h-4 w-4 text-muted-foreground" />
-                  )}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">
-                {isPinned ? "Unpin Mind Map" : "Pin Mind Map"}
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-
+                  <Icon className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">{label}</span>
+                </button>
+              ))}
+          </div>
           <Button
             variant="ghost"
             size="icon"
+            className="hidden h-9 w-9 sm:inline-flex"
             title="Undo (Ctrl/⌘+Z)"
             aria-label="Undo"
             onClick={undo}
@@ -1128,6 +1128,7 @@ function Editor({ map }: { map: MindMapFull }) {
           <Button
             variant="ghost"
             size="icon"
+            className="hidden h-9 w-9 sm:inline-flex"
             title="Redo (Ctrl/⌘+Shift+Z)"
             aria-label="Redo"
             onClick={redo}
@@ -1135,93 +1136,76 @@ function Editor({ map }: { map: MindMapFull }) {
           >
             <Redo2 className="h-4 w-4" />
           </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 sm:hidden"
+            aria-label="Undo"
+            onClick={undo}
+            disabled={isLocked || !past.current.length}
+          >
+            <Undo2 className="h-4 w-4" />
+          </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="secondary" size="sm" className="gap-1.5" disabled={isLocked}>
-                <LayoutGrid className="h-4 w-4" />
-                <span className="hidden sm:inline">Auto arrange</span>
+              <Button variant="ghost" size="icon" className="h-9 w-9" aria-label="Map options">
+                <MoreHorizontal className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-60">
-              <DropdownMenuItem onSelect={() => doArrange()}>Arrange whole map</DropdownMenuItem>
-              <DropdownMenuItem disabled={!sel} onSelect={() => sel && doArrange(sel.id)}>
-                Arrange selected branch
+            <DropdownMenuContent align="end" className="max-h-[75dvh] w-60 overflow-y-auto">
+              <DropdownMenuItem
+                className="sm:hidden"
+                disabled={isLocked || !future.current.length}
+                onSelect={redo}
+              >
+                <Redo2 className="mr-2 h-4 w-4" /> Redo
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={lockLoading} onSelect={() => void toggleLock()}>
+                {isLocked ? (
+                  <LockOpen className="mr-2 h-4 w-4" />
+                ) : (
+                  <Lock className="mr-2 h-4 w-4" />
+                )}
+                {isLocked ? "Unlock Mind Map" : "Lock (read only)"}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={pinLoading} onSelect={() => void togglePin()}>
+                <Pin className={cn("mr-2 h-4 w-4", isPinned && "rotate-45 text-primary")} />
+                {isPinned ? "Unpin Mind Map" : "Pin Mind Map"}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuLabel className="text-xs text-muted-foreground">
-                Layout (rearranges the map)
+                Shape of the map
               </DropdownMenuLabel>
               <DropdownMenuRadioGroup
                 value={doc.layout}
                 onValueChange={(v) => setLayout(v as Layout)}
               >
                 {LAYOUTS.map((l) => (
-                  <DropdownMenuRadioItem key={l} value={l}>
+                  <DropdownMenuRadioItem key={l} value={l} disabled={isLocked}>
                     {LAYOUT_LABEL[l]}
                   </DropdownMenuRadioItem>
                 ))}
               </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleExportAsNote}
-            disabled={isExportingNote}
-            className="h-8 gap-1.5 rounded-lg border-border/70 bg-background/50 px-2.5 text-xs font-medium text-muted-foreground shadow-none transition-all hover:bg-accent hover:text-foreground active:scale-95"
-            title="Export as Note"
-            aria-label="Export as Note"
-          >
-            {isExportingNote ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-            ) : (
-              <NotebookPen className="h-3.5 w-3.5 text-primary" />
-            )}
-            <span className="hidden sm:inline">Export as Note</span>
-          </Button>
-
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Export" title="Export">
-                <Download className="h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuItem
-                onSelect={handleExportAsNote}
-                disabled={isExportingNote}
-                className="gap-2"
-              >
-                <NotebookPen className="h-4 w-4 text-primary" />
-                <span>Export as Note</span>
-              </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={exportJson}>
-                Full backup (.json, re-importable)
+              <DropdownMenuItem onSelect={handleExportAsNote} disabled={isExportingNote}>
+                <NotebookPen className="mr-2 h-4 w-4 text-primary" /> Export as Note
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => setPdfDialogOpen(true)}>
-                <FileText className="mr-2 h-4 w-4 text-primary" />
-                <span>PDF (.pdf)</span>
+              <DropdownMenuItem onSelect={() => withMap(() => setPdfDialogOpen(true))}>
+                <FileText className="mr-2 h-4 w-4 text-primary" /> PDF (.pdf)
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void exportImage("png")}>
+              <DropdownMenuItem onSelect={() => withMap(() => void exportImage("png"))}>
                 Image (.png)
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void exportImage("svg")}>
+              <DropdownMenuItem onSelect={() => withMap(() => void exportImage("svg"))}>
                 Image (.svg)
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={exportJson}>Full backup (.json)</DropdownMenuItem>
+              <DropdownMenuSeparator className="hidden md:block" />
+              <DropdownMenuItem className="hidden md:flex" onSelect={() => setHelpOpen(true)}>
+                <Keyboard className="mr-2 h-4 w-4" /> Shortcuts & tips
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Keyboard shortcuts"
-            title="Keyboard shortcuts"
-            className="hidden md:inline-flex"
-            onClick={() => setHelpOpen(true)}
-          >
-            <Keyboard className="h-4 w-4" />
-          </Button>
         </div>
       </div>
 
@@ -1237,316 +1221,345 @@ function Editor({ map }: { map: MindMapFull }) {
         </div>
       )}
 
-      <div
-        ref={wrapRef}
-        tabIndex={-1}
-        className="relative flex-1 overflow-hidden touch-none overscroll-none bg-[var(--mm-canvas)] outline-none"
-      >
-        <MapCtx.Provider value={ctx}>
-          <ReactFlow
-            className="mm-canvas"
-            nodes={rfNodes}
-            edges={rfEdges}
-            nodeTypes={nodeTypes}
-            edgeTypes={edgeTypes}
-            colorMode="dark"
-            onNodesChange={onNodesChange}
-            onNodeClick={(_e, n) => {
-              if (connectFrom && !isLocked) addLink(connectFrom, n.id);
-              else select(n.id);
-            }}
-            onNodeDoubleClick={(_e, n) => {
-              select(n.id);
-              if (!isLocked) setEditingId(n.id);
-              else setInspector("content");
-            }}
-            onEdgeClick={(_e, ed) => {
-              if (!ed.id.startsWith("t-")) {
-                setSelectedLink(ed.id);
-                setSelectedId(null);
-              }
-            }}
-            onPaneClick={() => {
-              select(null);
-              setConnectFrom(null);
-              setInspector(null);
-            }}
-            onNodeDragStart={onNodeDragStart}
-            onNodeDrag={onNodeDrag}
-            onNodeDragStop={onNodeDragStop}
-            nodesDraggable={!isLocked}
-            nodesConnectable={false}
-            elementsSelectable={false}
-            selectNodesOnDrag={false}
-            nodeDragThreshold={4}
-            zoomOnDoubleClick={false}
-            deleteKeyCode={null}
-            selectionKeyCode={null}
-            multiSelectionKeyCode={null}
-            minZoom={0.15}
-            maxZoom={2.5}
-            fitView
-            fitViewOptions={{ padding: 0.25, maxZoom: 1.1, minZoom: 0.35 }}
-            proOptions={{ hideAttribution: true }}
-          >
-            <Background
-              variant={BackgroundVariant.Dots}
-              gap={24}
-              size={1.1}
-              color="var(--mm-dot)"
-              bgColor="var(--mm-canvas)"
-            />
-            {!isMobile && (
-              <MiniMap
-                pannable
-                zoomable
-                className="!rounded-xl !border !bg-card"
-                maskColor="color-mix(in oklch, var(--background) 70%, transparent)"
-                nodeColor={(n) => {
-                  const c = (n.data as { node: MapNode }).node.color;
-                  return c === "default" ? "var(--muted-foreground)" : colorVar(c);
-                }}
-              />
+      <div className="relative flex min-h-0 flex-1">
+        {showList && (
+          <div
+            className={cn(
+              "min-h-0",
+              showMap ? "w-[340px] shrink-0 border-r xl:w-[420px]" : "min-w-0 flex-1",
             )}
-          </ReactFlow>
-        </MapCtx.Provider>
-
-        {/* search */}
-        <div className="absolute left-3 top-3 flex items-center gap-1 rounded-full border bg-card/95 py-1 pl-3 pr-1 shadow-sm backdrop-blur">
-          <Search className="h-4 w-4 text-muted-foreground" />
-          <input
-            id="mm-search"
-            value={query}
-            placeholder="Search topics"
-            aria-label="Search topics"
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setHit(0);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                goToMatch(
-                  e.shiftKey
-                    ? hit - 1
-                    : matches.length && selectedId === matches[hit]?.id
-                      ? hit + 1
-                      : hit,
-                );
-              }
-              if (e.key === "Escape") setQuery("");
-            }}
-            className="w-28 bg-transparent text-sm outline-none placeholder:text-muted-foreground sm:w-40"
-          />
-          {query && (
-            <>
-              <span className="px-1 text-xs tabular-nums text-muted-foreground">
-                {matches.length ? `${hit + 1}/${matches.length}` : "0"}
-              </span>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7"
-                aria-label="Previous result"
-                onClick={() => goToMatch(hit - 1)}
-                disabled={!matches.length}
-              >
-                <ChevronUp className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7"
-                aria-label="Next result"
-                onClick={() => goToMatch(hit + 1)}
-                disabled={!matches.length}
-              >
-                <ChevronDown className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7"
-                aria-label="Clear search"
-                onClick={() => setQuery("")}
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </>
-          )}
-        </div>
-
-        {/* view controls */}
-        <div
-          className={cn(
-            "absolute flex flex-col overflow-hidden rounded-xl border bg-card/95 shadow-sm backdrop-blur",
-            isMobile ? "right-3 top-3" : "bottom-3 left-3",
-          )}
-        >
-          <Button
-            variant="ghost"
-            size="icon"
-            className="rounded-none"
-            title="Zoom in"
-            aria-label="Zoom in"
-            onClick={() => rf.zoomIn({ duration: 200 })}
           >
-            <Plus className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="rounded-none"
-            title="Zoom out"
-            aria-label="Zoom out"
-            onClick={() => rf.zoomOut({ duration: 200 })}
-          >
-            <Minus className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="rounded-none"
-            title="Fit to screen"
-            aria-label="Fit to screen"
-            onClick={() => rf.fitView({ padding: 0.2, duration: 300 })}
-          >
-            <Maximize className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="rounded-none"
-            title="Center on central topic"
-            aria-label="Center on central topic"
-            onClick={() => focusNode(root.id)}
-          >
-            <Crosshair className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="rounded-none"
-            title="Reset view"
-            aria-label="Reset view"
-            onClick={resetView}
-          >
-            <RotateCcw className="h-4 w-4" />
-          </Button>
-        </div>
-
-        {connectFrom && (
-          <div className="absolute left-1/2 top-16 flex -translate-x-1/2 items-center gap-2 rounded-full border bg-popover px-4 py-2 text-sm shadow-lg">
-            Tap another topic to connect it
-            <Button size="sm" variant="ghost" className="h-7" onClick={() => setConnectFrom(null)}>
-              Cancel
-            </Button>
+            <OutlineView
+              doc={doc}
+              selectedId={selectedId}
+              readOnly={isLocked}
+              visible={showList}
+              actionBar={!showMap}
+              onSelect={select}
+              onChange={change}
+              onTitle={(id, t) => update(id, { title: t }, `title:${id}`)}
+              onToggle={toggleCollapse}
+              onUndo={undo}
+              onRedo={redo}
+            />
           </div>
         )}
+        {/* The map stays mounted (and measured) behind the list so pictures and sizes are ready. */}
+        <div
+          ref={wrapRef}
+          tabIndex={-1}
+          inert={!showMap}
+          className={cn(
+            "overflow-hidden touch-none overscroll-none bg-[var(--mm-canvas)] outline-none",
+            showMap
+              ? "relative min-w-0 flex-1"
+              : "pointer-events-none absolute inset-0 -z-10 opacity-0",
+          )}
+        >
+          <MapCtx.Provider value={ctx}>
+            <ReactFlow
+              className="mm-canvas"
+              nodes={rfNodes}
+              edges={rfEdges}
+              nodeTypes={nodeTypes}
+              edgeTypes={edgeTypes}
+              colorMode={theme}
+              onNodesChange={onNodesChange}
+              onNodeClick={(_e, n) => {
+                if (connectFrom && !isLocked) addLink(connectFrom, n.id);
+                // A second tap on the selected topic renames it.
+                else if (n.id === selectedId && !isLocked) setEditingId(n.id);
+                else {
+                  select(n.id);
+                  setColorsOpen(false);
+                }
+              }}
+              onNodeDoubleClick={(_e, n) => {
+                select(n.id);
+                if (!isLocked) setEditingId(n.id);
+                else setInspector("content");
+              }}
+              onEdgeClick={(_e, ed) => {
+                if (!ed.id.startsWith("t-")) {
+                  setSelectedLink(ed.id);
+                  setSelectedId(null);
+                }
+              }}
+              onPaneClick={() => {
+                select(null);
+                setConnectFrom(null);
+                setInspector(null);
+                setColorsOpen(false);
+              }}
+              onNodeDragStart={onNodeDragStart}
+              onNodeDrag={onNodeDrag}
+              onNodeDragStop={onNodeDragStop}
+              nodesDraggable={!isLocked}
+              nodesConnectable={false}
+              elementsSelectable={false}
+              selectNodesOnDrag={false}
+              nodeDragThreshold={4}
+              zoomOnDoubleClick={false}
+              deleteKeyCode={null}
+              selectionKeyCode={null}
+              multiSelectionKeyCode={null}
+              minZoom={0.15}
+              maxZoom={2.5}
+              fitView
+              fitViewOptions={{ padding: 0.25, maxZoom: 1.1, minZoom: 0.35 }}
+              proOptions={{ hideAttribution: true }}
+            >
+              <Background
+                variant={BackgroundVariant.Dots}
+                gap={24}
+                size={1.1}
+                color="var(--mm-dot)"
+                bgColor="var(--mm-canvas)"
+              />
+            </ReactFlow>
+          </MapCtx.Provider>
 
-        {selectedLink && (
-          <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full border bg-popover px-3 py-1.5 text-sm shadow-lg">
-            Connection selected
-            {!isLocked && (
+          {/* search */}
+          <div className="absolute left-3 top-3 flex items-center gap-1 rounded-full border bg-card/95 py-1 pl-3 pr-1 shadow-sm backdrop-blur">
+            <Search className="h-4 w-4 text-muted-foreground" />
+            <input
+              id="mm-search"
+              value={query}
+              placeholder="Search topics"
+              aria-label="Search topics"
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setHit(0);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  goToMatch(
+                    e.shiftKey
+                      ? hit - 1
+                      : matches.length && selectedId === matches[hit]?.id
+                        ? hit + 1
+                        : hit,
+                  );
+                }
+                if (e.key === "Escape") setQuery("");
+              }}
+              className="w-28 bg-transparent text-sm outline-none placeholder:text-muted-foreground sm:w-40"
+            />
+            {query && (
+              <>
+                <span className="px-1 text-xs tabular-nums text-muted-foreground">
+                  {matches.length ? `${hit + 1}/${matches.length}` : "0"}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7"
+                  aria-label="Previous result"
+                  onClick={() => goToMatch(hit - 1)}
+                  disabled={!matches.length}
+                >
+                  <ChevronUp className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7"
+                  aria-label="Next result"
+                  onClick={() => goToMatch(hit + 1)}
+                  disabled={!matches.length}
+                >
+                  <ChevronDown className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7"
+                  aria-label="Clear search"
+                  onClick={() => setQuery("")}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </>
+            )}
+          </div>
+
+          {/* view controls */}
+          <div className="absolute right-3 top-3 flex flex-col overflow-hidden rounded-xl border bg-card/95 shadow-sm backdrop-blur">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="rounded-none"
+              title="Zoom in"
+              aria-label="Zoom in"
+              onClick={() => rf.zoomIn({ duration: 200 })}
+            >
+              <Plus className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="rounded-none"
+              title="Zoom out"
+              aria-label="Zoom out"
+              onClick={() => rf.zoomOut({ duration: 200 })}
+            >
+              <Minus className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="rounded-none"
+              title="Fit to screen"
+              aria-label="Fit to screen"
+              onClick={() => rf.fitView({ padding: 0.2, duration: 300 })}
+            >
+              <Maximize className="h-4 w-4" />
+            </Button>
+          </div>
+
+          {connectFrom && (
+            <div className="absolute left-1/2 top-16 flex -translate-x-1/2 items-center gap-2 rounded-full border bg-popover px-4 py-2 text-sm shadow-lg">
+              Tap another topic to connect it
               <Button
                 size="sm"
                 variant="ghost"
-                className="h-7 gap-1.5 text-destructive hover:text-destructive"
-                onClick={() => removeLink(selectedLink)}
+                className="h-7"
+                onClick={() => setConnectFrom(null)}
               >
-                <Trash2 className="h-4 w-4" />
-                Remove
+                Cancel
               </Button>
-            )}
-          </div>
-        )}
+            </div>
+          )}
 
-        {/* floating quick actions (desktop) */}
-        {!isMobile &&
-          sel &&
-          actions &&
-          !inspector &&
-          !connectFrom &&
-          !dragging &&
-          editingId !== sel.id &&
-          !isLocked && (
-            <TooltipProvider delayDuration={300}>
-              <ContextToolbar
-                key={sel.id}
+          {selectedLink && (
+            <div className="absolute bottom-20 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full border bg-popover px-3 py-1.5 text-sm shadow-lg">
+              Connection selected
+              {!isLocked && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 gap-1.5 text-destructive hover:text-destructive"
+                  onClick={() => removeLink(selectedLink)}
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Remove
+                </Button>
+              )}
+            </div>
+          )}
+
+          {/* desktop inspector — closed by default, opened from the toolbar */}
+          {!isMobile && sel && actions && inspector && !connectFrom && (
+            <div className="mm-fade-in absolute bottom-3 right-3 top-3 z-10 w-[296px] overflow-y-auto rounded-2xl border bg-card/95 p-4 shadow-xl backdrop-blur">
+              <NodePanel
                 node={sel}
                 isRoot={!sel.parentId}
                 childCount={kids.get(sel.id)?.length ?? 0}
                 actions={actions}
-                onEdit={() => setEditingId(sel.id)}
-                onInspect={setInspector}
-                container={wrapRef.current}
-                reservedRight={inspector ? 312 : 0}
+                tab={inspector}
+                onTab={setInspector}
+                onClose={() => setInspector(null)}
+                readOnly={isLocked}
               />
-            </TooltipProvider>
+            </div>
           )}
 
-        {/* desktop read-only action button when locked */}
-        {!isMobile && sel && !inspector && !connectFrom && isLocked && (
-          <div className="mm-fade-in absolute bottom-3 right-3 z-10">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setInspector("content")}
-              className="gap-1.5 shadow-md border"
-            >
-              <FileText className="h-4 w-4" />
-              View notes & details
-            </Button>
-          </div>
-        )}
-
-        {/* desktop inspector — closed by default, opened from the toolbar */}
-        {!isMobile && sel && actions && inspector && !connectFrom && (
-          <div className="mm-fade-in absolute bottom-3 right-3 top-3 z-10 w-[296px] overflow-y-auto rounded-2xl border bg-card/95 p-4 shadow-xl backdrop-blur">
-            <NodePanel
-              node={sel}
-              isRoot={!sel.parentId}
-              childCount={kids.get(sel.id)?.length ?? 0}
-              actions={actions}
-              tab={inspector}
-              onTab={setInspector}
-              onClose={() => setInspector(null)}
-              readOnly={isLocked}
-            />
-          </div>
-        )}
-
-        {/* mobile action bar */}
-        {isMobile &&
-          sel &&
-          actions &&
-          !connectFrom &&
-          !editingId &&
-          (isLocked ? (
-            <div className="mm-fade-in absolute inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-center rounded-2xl border bg-popover/95 p-1.5 shadow-lg backdrop-blur">
-              <MobileBtn label="Notes & Details" onClick={() => setInspector("content")}>
-                <FileText className="h-5 w-5" />
-              </MobileBtn>
+          {/* bottom bar: the same big buttons on phones and computers */}
+          {showMap && !connectFrom && !editingId && !selectedLink && !(inspector && !isMobile) && (
+            <div className="mm-fade-in absolute inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] mx-auto max-w-md">
+              {colorsOpen && sel && !isLocked && (
+                <div
+                  role="group"
+                  aria-label="Topic color"
+                  className="mb-1.5 flex justify-around rounded-2xl border bg-popover p-2 shadow-lg"
+                >
+                  {MAP_COLORS.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      aria-label={`Color ${c}`}
+                      onClick={() => {
+                        change(paintBranch(docRef.current, sel.id, c));
+                        setColorsOpen(false);
+                      }}
+                      className={cn(
+                        "h-8 w-8 rounded-full border-2",
+                        sel.color === c && "ring-2 ring-primary ring-offset-2 ring-offset-popover",
+                      )}
+                      style={{
+                        background: fillFor(c),
+                        borderColor: c === "default" ? "var(--border)" : colorVar(c),
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+              {isLocked ? (
+                sel && (
+                  <div className="flex justify-center">
+                    <Button
+                      variant="secondary"
+                      className="gap-1.5 border shadow-md"
+                      onClick={() => setInspector("content")}
+                    >
+                      <FileText className="h-4 w-4" /> View notes & details
+                    </Button>
+                  </div>
+                )
+              ) : sel && actions ? (
+                <TopicBar label="Topic actions" className="rounded-2xl border shadow-lg">
+                  <TopicButton
+                    label="Add sub-topic"
+                    text="Sub-topic"
+                    tone="primary"
+                    onClick={actions.addChild}
+                  >
+                    <CornerDownRight className="h-4 w-4" />
+                  </TopicButton>
+                  <TopicButton
+                    label="Add topic"
+                    text="Same level"
+                    tone="primary"
+                    onClick={actions.addSibling}
+                  >
+                    <Plus className="h-4 w-4" />
+                  </TopicButton>
+                  <TopicButton label="Rename" text="Rename" onClick={() => setEditingId(sel.id)}>
+                    <Pencil className="h-4 w-4" />
+                  </TopicButton>
+                  <TopicButton label="Color" text="Color" onClick={() => setColorsOpen((o) => !o)}>
+                    <Palette className="h-4 w-4" />
+                  </TopicButton>
+                  <TopicButton
+                    label="Delete topic"
+                    text="Delete"
+                    tone="danger"
+                    disabled={!sel.parentId}
+                    onClick={actions.remove}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </TopicButton>
+                  <TopicButton label="More" text="More" onClick={() => setInspector("content")}>
+                    <MoreHorizontal className="h-4 w-4" />
+                  </TopicButton>
+                </TopicBar>
+              ) : (
+                <div className="flex flex-col items-center gap-1.5">
+                  <span className="rounded-full bg-popover/90 px-3 py-1 text-xs text-muted-foreground">
+                    Tap a topic to add under it
+                  </span>
+                  <Button
+                    className="gap-1.5 rounded-full shadow-lg"
+                    onClick={() => addChild(root.id)}
+                  >
+                    <Plus className="h-4 w-4" /> Add main topic
+                  </Button>
+                </div>
+              )}
             </div>
-          ) : (
-            <div className="mm-fade-in absolute inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-around rounded-2xl border bg-popover/95 p-1.5 shadow-lg backdrop-blur">
-              <MobileBtn label="Child" onClick={actions.addChild}>
-                <CornerDownRight className="h-5 w-5" />
-              </MobileBtn>
-              <MobileBtn label="Sibling" onClick={actions.addSibling} disabled={!sel.parentId}>
-                <Plus className="h-5 w-5" />
-              </MobileBtn>
-              <MobileBtn label="Rename" onClick={() => setEditingId(sel.id)}>
-                <span className="text-base font-semibold leading-none">Aa</span>
-              </MobileBtn>
-              <MobileBtn label="Style" onClick={() => setInspector("style")}>
-                <SlidersHorizontal className="h-5 w-5" />
-              </MobileBtn>
-              <MobileBtn label="More" onClick={() => setInspector("details")}>
-                <MoreHorizontal className="h-5 w-5" />
-              </MobileBtn>
-            </div>
-          ))}
+          )}
+        </div>
       </div>
 
       {isMobile && (
@@ -1587,8 +1600,8 @@ function Editor({ map }: { map: MindMapFull }) {
               ["Ctrl/⌘ + Shift + Z, Ctrl + Y", "Redo"],
               ["Ctrl/⌘ + F", "Search topics"],
               ["Esc", "Deselect / cancel"],
-              ["Drag", "Move topic with its branch"],
-              ["Alt/Option + drag", "Move only this topic"],
+              ["Shift + Tab (list)", "Move a topic one level out"],
+              ["Drag on the map", "Reorder topics or switch sides"],
               ["Drop onto a topic", "Move branch under that topic"],
             ].map(([k, v]) => (
               <div key={k} className="contents">
@@ -1625,36 +1638,12 @@ function Editor({ map }: { map: MindMapFull }) {
   );
 }
 
-function MobileBtn({
-  label,
-  onClick,
-  disabled,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className="flex min-w-14 flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-[11px] text-muted-foreground active:bg-accent disabled:opacity-40"
-    >
-      {children}
-      {label}
-    </button>
-  );
-}
-
 function SaveBadge({ status, onRetry }: { status: Status; onRetry: () => void }) {
   if (status === "saving")
     return (
       <span className="flex items-center gap-1 text-xs text-muted-foreground">
         <Loader2 className="h-3 w-3 animate-spin" />
-        Saving…
+        <span className="max-sm:sr-only">Saving…</span>
       </span>
     );
   if (status === "error")
@@ -1678,7 +1667,7 @@ function SaveBadge({ status, onRetry }: { status: Status; onRetry: () => void })
   return (
     <span className="flex items-center gap-1 text-xs text-muted-foreground">
       <Check className="h-3 w-3" />
-      Saved
+      <span className="max-sm:sr-only">Saved</span>
     </span>
   );
 }

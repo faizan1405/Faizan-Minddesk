@@ -24,12 +24,32 @@ export const Route = createFileRoute("/api/pages/$id")({
           content: ContentSchema.optional(),
           base_version: z.number().int().optional(),
           is_pinned: z.boolean().optional(),
+          // Move under another note (null = top level).
+          parent_id: z.string().uuid().nullable().optional(),
         });
         return api.handle(async () => {
           const user = await api.requireUser(request);
           const b = Patch.parse(await api.readJson(request));
           const prisma = api.db();
           const where = { id: params.id, userId: user.id, deletedAt: null };
+          if (b.parent_id !== undefined) {
+            const page = await prisma.page.findFirst({ where, select: { projectId: true } });
+            if (!page) throw new api.ApiError(404, "Page not found");
+            // Walk up from the new parent: it must be the user's note and not sit inside this one.
+            const seen = new Set<string>();
+            for (let at = b.parent_id; at && !seen.has(at); ) {
+              if (at === params.id) throw new api.ApiError(400, "A note can't be moved inside itself");
+              seen.add(at);
+              const parent: { parentId: string | null; projectId: string | null } | null =
+                await prisma.page.findFirst({
+                  where: { id: at, userId: user.id, deletedAt: null },
+                  select: { parentId: true, projectId: true },
+                });
+              if (!parent || parent.projectId !== page.projectId) throw new api.ApiError(404, "Parent page not found");
+              at = parent.parentId;
+            }
+            await prisma.page.updateMany({ where, data: { parentId: b.parent_id } });
+          }
           if (b.content) {
             if (b.base_version === undefined) throw new api.ApiError(400, "base_version is required with content");
             const res = await prisma.page.updateMany({

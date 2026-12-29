@@ -52,7 +52,6 @@ export function useTrashActions() {
     qc.invalidateQueries({ queryKey: trashKey });
     qc.invalidateQueries({ queryKey: pagesKey });
     qc.invalidateQueries({ queryKey: ["mind_maps"] });
-    qc.invalidateQueries({ queryKey: ["habits"] });
     qc.invalidateQueries({ queryKey: ["data-summary"] });
   };
 

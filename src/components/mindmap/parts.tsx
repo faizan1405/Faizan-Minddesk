@@ -13,9 +13,9 @@ export const ICONS: Record<Exclude<NodeIcon, "none">, LucideIcon> = {
   question: HelpCircle, target: Target, book: BookOpen,
 };
 export const colorVar = (c: MapColor) => (c === "default" ? "var(--muted-foreground)" : `var(--event-${c})`);
-export const fillFor = (c: MapColor) => (c === "default" ? "var(--card)" : `color-mix(in oklch, var(--event-${c}) 22%, var(--card))`);
+export const fillFor = (c: MapColor) => (c === "default" ? "var(--card)" : `color-mix(in oklab, var(--event-${c}) 22%, var(--card))`);
 export const textFor = (t: TextColor, c: MapColor) =>
-  t === "muted" ? "var(--muted-foreground)" : t === "accent" ? "var(--primary)" : t === "dark" ? "var(--background)"
+  t === "muted" ? "var(--muted-foreground)" : t === "accent" ? "var(--primary)" : t === "dark" ? "var(--mm-ink)"
     : t === "color" ? colorVar(c) : "var(--foreground)";
 
 export type TopicData = { node: MapNode; isRoot: boolean; hiddenCount: number; childCount: number; match: boolean; drop: boolean; connecting: boolean; isLocked?: boolean };

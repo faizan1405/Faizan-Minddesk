@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronsDownUp, ChevronsUpDown, Copy, CornerDownRight, ExternalLink, LayoutGrid, Plus, Spline, Trash2, X } from "lucide-react";
+import { ChevronsDownUp, ChevronsUpDown, Copy, CornerDownRight, ExternalLink, Plus, Spline, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 export type NodeActions = {
   update: (patch: Partial<MapNode>, key?: string) => void;
   addChild: () => void; addSibling: () => void; duplicate: () => void; remove: () => void;
-  toggleCollapse: () => void; connect: () => void; arrangeBranch: () => void;
+  toggleCollapse: () => void; connect: () => void;
 };
 export type PanelTab = "content" | "style" | "details";
 
@@ -129,7 +129,6 @@ export function NodePanel({ node, isRoot, childCount, actions, tab, onTab, onClo
           <Button variant="secondary" size="sm" className="justify-start gap-2" onClick={actions.toggleCollapse} disabled={isRoot || childCount === 0}>
             {node.collapsed ? <ChevronsUpDown className="h-4 w-4" /> : <ChevronsDownUp className="h-4 w-4" />}{node.collapsed ? "Expand branch" : "Collapse branch"}
           </Button>
-          <Button variant="secondary" size="sm" className="justify-start gap-2" onClick={actions.arrangeBranch} disabled={childCount === 0}><LayoutGrid className="h-4 w-4" />Arrange branch</Button>
         </div>
         {!isRoot && (
           <Button variant="outline" className="w-full gap-2 text-destructive hover:text-destructive" onClick={actions.remove}>

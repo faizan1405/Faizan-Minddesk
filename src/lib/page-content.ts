@@ -24,6 +24,8 @@ export const BlockSchema = z.object({
   type: z.enum(BLOCK_TYPES),
   text: z.string().max(20000),
   checked: z.boolean().optional(),
+  /** Sub-item depth (0–4). Missing means 0. */
+  indent: z.number().int().min(0).max(4).optional(),
   language: z.string().max(40).optional(),
   calloutType: z.enum(CALLOUT_TYPES).optional(),
   url: z.string().max(2000).optional(),
@@ -63,6 +65,7 @@ export function parseContent(raw: string | null | undefined): PageContent {
         type?: unknown;
         text?: unknown;
         checked?: unknown;
+        indent?: unknown;
         language?: unknown;
         calloutType?: unknown;
         url?: unknown;
@@ -82,6 +85,9 @@ export function parseContent(raw: string | null | undefined): PageContent {
             type,
             text: typeof rawItem.text === "string" ? rawItem.text.slice(0, 20000) : "",
             ...(type === "check" ? { checked: Boolean(rawItem.checked) } : {}),
+            ...(typeof rawItem.indent === "number" && rawItem.indent > 0
+              ? { indent: Math.min(4, Math.floor(rawItem.indent)) }
+              : {}),
             ...(type === "code" && typeof rawItem.language === "string"
               ? { language: rawItem.language.slice(0, 40) }
               : {}),

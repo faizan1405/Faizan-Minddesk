@@ -58,7 +58,7 @@ function AuthPage() {
         <div className="mb-8 flex flex-col items-center text-center">
           <Logo className="mb-4 h-10 w-10" />
           <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Your habits and notes, in one calm place.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Your notes and mind maps, in one calm place.</p>
         </div>
 
         <div className="rounded-2xl border bg-card p-6 shadow-sm">

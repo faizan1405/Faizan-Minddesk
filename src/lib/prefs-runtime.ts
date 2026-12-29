@@ -1,27 +1,17 @@
-// Browser-side runtime copy of the signed-in user's display preferences.
-// The authoritative copy lives on the server (user_settings); this module only lets plain
-// helper functions ("today" in the chosen time zone) read the current values.
-import { DEFAULT_SETTINGS, type Settings } from "@/lib/settings-shared";
+// Browser-side appearance: applies the signed-in user's theme and accent to <html>.
+// The authoritative copy lives on the server (user_settings).
+import type { Settings } from "@/lib/settings-shared";
 import { setIosThemeColor } from "@/lib/ios-app";
 
-export const prefs: { timeZone: string } = {
-  timeZone: DEFAULT_SETTINGS.time_zone,
-};
-
-export function setRuntimePrefs(s: Settings) {
-  prefs.timeZone = s.time_zone;
-}
-
-/** Cached appearance (theme etc.) — only to avoid a wrong-theme flash before the server answers. */
+/** Cached appearance — only to avoid a wrong-theme flash before the server answers. */
 export const APPEARANCE_CACHE_KEY = "md_appearance";
-type Appearance = Pick<Settings, "theme" | "accent" | "density" | "text_size" | "reduce_motion" | "high_contrast">;
 
 export function resolveTheme(theme: Settings["theme"]): "dark" | "light" {
   if (theme !== "system") return theme;
   return typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
 }
 
-export function applyAppearance(a: Appearance) {
+export function applyAppearance(a: Settings) {
   const el = document.documentElement;
   const t = resolveTheme(a.theme);
   el.classList.toggle("dark", t === "dark");
@@ -29,15 +19,10 @@ export function applyAppearance(a: Appearance) {
   el.style.colorScheme = t;
   setIosThemeColor(t);
   el.dataset["accent"] = a.accent;
-  el.dataset["density"] = a.density;
-  el.dataset["text"] = a.text_size;
-  el.dataset["motion"] = a.reduce_motion ? "reduce" : "full";
-  el.dataset["contrast"] = a.high_contrast ? "high" : "normal";
   try {
-    const { theme, accent, density, text_size, reduce_motion, high_contrast } = a;
-    localStorage.setItem(APPEARANCE_CACHE_KEY, JSON.stringify({ theme, accent, density, text_size, reduce_motion, high_contrast }));
+    localStorage.setItem(APPEARANCE_CACHE_KEY, JSON.stringify({ theme: a.theme, accent: a.accent }));
   } catch { /* storage unavailable */ }
 }
 
 /** Inline script for <head>: applies the cached appearance before first paint. */
-export const APPEARANCE_BOOT_SCRIPT = `(function(){try{var a=JSON.parse(localStorage.getItem(${JSON.stringify(APPEARANCE_CACHE_KEY)})||"null");if(!a)return;var e=document.documentElement;var t=a.theme==="system"?(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"):a.theme;e.classList.toggle("dark",t==="dark");e.classList.toggle("light",t==="light");e.style.colorScheme=t;e.dataset.accent=a.accent;e.dataset.density=a.density;e.dataset.text=a.text_size;e.dataset.motion=a.reduce_motion?"reduce":"full";e.dataset.contrast=a.high_contrast?"high":"normal";}catch(x){}})();`;
+export const APPEARANCE_BOOT_SCRIPT = `(function(){try{var a=JSON.parse(localStorage.getItem(${JSON.stringify(APPEARANCE_CACHE_KEY)})||"null");if(!a)return;var e=document.documentElement;var t=a.theme==="system"?(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"):a.theme;e.classList.toggle("dark",t==="dark");e.classList.toggle("light",t==="light");e.style.colorScheme=t;e.dataset.accent=a.accent;}catch(x){}})();`;

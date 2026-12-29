@@ -7,6 +7,7 @@ import { api, ApiRequestError } from "@/lib/api-client";
 import {
   descendantCount,
   pageTitle,
+  pagesKey,
   setPageTitleInCache,
   usePage,
   usePageActions,
@@ -18,6 +19,7 @@ import type { Block } from "@/lib/page-content";
 import type { MindMapMeta } from "@/lib/mindmaps";
 import { pageContentToMindMap } from "@/lib/mindmap-bridge";
 import { exportNoteToPdf } from "@/lib/pdf-export-notes";
+import { summarizeBlocks } from "@/lib/note-text";
 import { NotesHistoryManager } from "@/lib/notes-history";
 import { BlockEditor, type FocusTarget } from "./BlockEditor";
 import { ErrorState, LoadingState } from "@/components/app/PageStates";
@@ -159,6 +161,14 @@ function LoadedEditor({
       version.current = res.version;
       unanswered.current = null;
       setPageTitleInCache(qc, page.id, res.title);
+      // Keep the notes list (preview, checklist progress, search) in step without reloading it.
+      qc.setQueryData<PageMeta[]>(pagesKey, (old) =>
+        old?.map((p) =>
+          p.id === page.id
+            ? { ...p, ...summarizeBlocks(snapshot.blocks), version: res.version, updated_at: res.updated_at }
+            : p,
+        ),
+      );
       setStatus(dirty.current ? "dirty" : "saved");
     } catch (e) {
       dirty.current = true;
@@ -565,8 +575,9 @@ function LoadedEditor({
             setFocusFirst((n) => n + 1);
           }
         }}
-        className="mb-4 block w-full resize-none overflow-hidden bg-transparent text-3xl font-semibold leading-tight tracking-tight outline-none placeholder:text-muted-foreground/50 lg:text-4xl"
+        className="mb-3 block w-full resize-none overflow-hidden bg-transparent text-3xl font-semibold leading-tight tracking-tight outline-none placeholder:text-muted-foreground/50 lg:text-4xl"
       />
+      <ChecklistProgress blocks={blocks} />
       <BlockEditor
         blocks={blocks}
         onChange={(b, isTyping, cursor) => edit({ blocks: b }, isTyping, cursor ?? undefined)}
@@ -590,6 +601,20 @@ function LoadedEditor({
         onConfirm={handleDelete}
         confirmDisabled={Boolean(deletePage?.isPending)}
       />
+    </div>
+  );
+}
+
+function ChecklistProgress({ blocks }: { blocks: Block[] }) {
+  const { check_done: done, check_total: total } = summarizeBlocks(blocks);
+  if (!total) return null;
+  return (
+    <div className="mb-4 flex items-center gap-3 text-xs text-muted-foreground">
+      <div role="progressbar" aria-label="Checklist progress" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}
+        className="h-1.5 w-40 overflow-hidden rounded-full bg-muted">
+        <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${(done / total) * 100}%` }} />
+      </div>
+      <span className="tabular-nums">{done} of {total} done</span>
     </div>
   );
 }
