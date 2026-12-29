@@ -1,11 +1,11 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
-  CheckCircle2, Repeat, NotebookPen, LayoutGrid, FolderKanban, CalendarDays, Clock, Network,
-  Settings, UserRound, BarChart3, LayoutTemplate, Trash2, Pin, ShieldCheck, type LucideIcon,
+  CheckCircle2, Repeat, NotebookPen, LayoutGrid, Clock, Network,
+  Settings, BarChart3, Trash2, Pin, ShieldCheck, type LucideIcon,
 } from "lucide-react";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
-import { pageTitle, usePages, useProjects } from "@/lib/pages";
+import { pageTitle, usePages } from "@/lib/pages";
 import { useMindMaps } from "@/lib/mindmaps";
 import { cn } from "@/lib/utils";
 
@@ -20,17 +20,13 @@ export function navGroupFor(path: string): NavGroup {
   return "more";
 }
 
-const moreItems: { title: string; url: "/vault" | "/projects" | "/calendar" | "/plan" | "/mind-maps" | "/analytics" | "/templates" | "/trash" | "/settings" | "/profile"; icon: LucideIcon }[] = [
+const moreItems: { title: string; url: "/vault" | "/plan" | "/mind-maps" | "/analytics" | "/trash" | "/settings"; icon: LucideIcon }[] = [
   { title: "My Private Vault", url: "/vault", icon: ShieldCheck },
   { title: "Analytics", url: "/analytics", icon: BarChart3 },
-  { title: "Templates", url: "/templates", icon: LayoutTemplate },
-  { title: "Projects", url: "/projects", icon: FolderKanban },
-  { title: "Calendar", url: "/calendar", icon: CalendarDays },
   { title: "Plan Your Day", url: "/plan", icon: Clock },
   { title: "Mind Maps", url: "/mind-maps", icon: Network },
   { title: "Recycle Bin", url: "/trash", icon: Trash2 },
   { title: "Settings", url: "/settings", icon: Settings },
-  { title: "Profile", url: "/profile", icon: UserRound },
 ];
 
 const itemCls = (active: boolean) =>
@@ -59,13 +55,11 @@ export function MobileBottomNav() {
   const [typing, setTyping] = useState(false);
 
   const { data: pages } = usePages();
-  const { data: projects } = useProjects();
   const { data: mindMaps } = useMindMaps();
 
-  const pinnedProjects = (projects || []).filter((p) => p.is_pinned);
-  const pinnedNotes = (pages || []).filter((p) => p.is_pinned);
+  const pinnedNotes = (pages || []).filter((p) => p.is_pinned && !p.project_id);
   const pinnedMindMaps = (mindMaps || []).filter((m) => m.is_pinned);
-  const totalPinned = pinnedProjects.length + pinnedNotes.length + pinnedMindMaps.length;
+  const totalPinned = pinnedNotes.length + pinnedMindMaps.length;
 
   // Close the panel on any navigation (incl. Android/browser back).
   useEffect(() => { setMoreOpen(false); }, [path]);
@@ -139,23 +133,11 @@ export function MobileBottomNav() {
                 <span>Pinned ({totalPinned})</span>
               </div>
               <div className="flex flex-wrap gap-1.5 pt-1">
-                {pinnedProjects.map((p) => (
-                  <Link
-                    key={`mob-pin-proj-${p.id}`}
-                    to="/projects/$projectId"
-                    params={{ projectId: p.id }}
-                    onClick={() => setMoreOpen(false)}
-                    className="flex max-w-[160px] items-center gap-1.5 rounded-lg border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors active:bg-accent"
-                  >
-                    <FolderKanban className="h-3.5 w-3.5 shrink-0 text-primary" />
-                    <span className="truncate">{p.title}</span>
-                  </Link>
-                ))}
                 {pinnedNotes.map((n) => (
                   <Link
                     key={`mob-pin-note-${n.id}`}
-                    to={n.project_id ? "/projects/$projectId/$pageId" : "/notes/$pageId"}
-                    params={n.project_id ? { projectId: n.project_id, pageId: n.id } : { pageId: n.id }}
+                    to="/notes/$pageId"
+                    params={{ pageId: n.id }}
                     onClick={() => setMoreOpen(false)}
                     className="flex max-w-[160px] items-center gap-1.5 rounded-lg border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors active:bg-accent"
                   >

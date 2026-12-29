@@ -47,7 +47,7 @@ function SettingsPage() {
   const { title, Body } = META[active];
 
   const nav = (mobile: boolean) => (
-    <ul className={cn(mobile ? "space-y-2" : "space-y-0.5")}>
+    <ul className={cn(mobile ? "space-y-2" : "grid grid-cols-2 gap-0.5 lg:grid-cols-1")}>
       {SECTIONS.map((k) => {
         const m = META[k];
         const on = !mobile && k === active;
@@ -101,8 +101,8 @@ function SettingsPage() {
   return (
     <>
       {/* Tablets and computers: categories on the left, the chosen one on the right. */}
-      <div className="mx-auto flex w-full max-w-5xl gap-8 px-6 py-8">
-        <aside className="w-60 shrink-0">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-8 lg:flex-row lg:gap-8">
+        <aside className="w-full shrink-0 lg:w-60">
           <h1 className="mb-1 px-3 text-xl font-semibold tracking-tight">Settings</h1>
           <p className="mb-4 px-3 text-xs text-muted-foreground">{user?.preview ? "Preview Mode — changes are temporary." : "Saved to your account."}</p>
           <nav aria-label="Settings sections">{nav(false)}</nav>

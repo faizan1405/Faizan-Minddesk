@@ -119,13 +119,6 @@ export function checkStructure(d: {
 export const parseDoc = (raw: unknown): MapDoc => DocSchema.parse(raw) as MapDoc;
 
 export const EXPORT_FORMAT = "minddesk-mindmap";
-export const ImportSchema = z.object({
-  format: z.literal(EXPORT_FORMAT),
-  version: z.literal(1),
-  title: z.string().trim().max(200).default("Imported map"),
-  map: DocSchema,
-});
-
 export const newId = () => crypto.randomUUID();
 
 export function makeNode(
@@ -181,9 +174,6 @@ export function hiddenIds(nodes: MapNode[]): Set<string> {
     if (n.collapsed) for (const id of branchIds(nodes, n.id, kids).slice(1)) hidden.add(id);
   return hidden;
 }
-
-export const isDescendant = (nodes: MapNode[], ancestor: string, id: string) =>
-  branchIds(nodes, ancestor).includes(id);
 
 // ---------- sizes & placement ----------
 export type Size = { w: number; h: number };

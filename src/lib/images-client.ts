@@ -1,6 +1,5 @@
 import { api, isPreviewMode } from "@/lib/api-client";
 
-export const ALLOWED_IMAGE_EXTENSIONS = [".png", ".jpg", ".jpeg", ".webp"];
 export const MAX_IMAGE_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
 export type UploadedImage = {

@@ -4,8 +4,8 @@ import { useSettings } from "@/hooks/use-settings";
 import { displayNameOf, initialsOf } from "@/hooks/use-auth";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
-  CheckSquare, Star, List, NotebookPen, FolderKanban, CalendarDays, Clock, Network, Repeat,
-  Settings, LogOut, ChevronRight, BarChart3, LayoutTemplate, Trash2, Pin, ShieldCheck,
+  CheckSquare, Star, List, NotebookPen, Clock, Network, Repeat,
+  Settings, LogOut, ChevronRight, BarChart3, Trash2, Pin, ShieldCheck,
 } from "lucide-react";
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
@@ -14,21 +14,18 @@ import {
 } from "@/components/ui/sidebar";
 import { useAuth } from "@/hooks/use-auth";
 import { useLists } from "@/lib/tasks";
-import { pageTitle, usePages, useProjects } from "@/lib/pages";
+import { pageTitle, usePages } from "@/lib/pages";
 import { useMindMaps } from "@/lib/mindmaps";
 import { Logo } from "./Logo";
 import { CreateMenu } from "./CreateMenu";
 
 const workspace = [
   { title: "Notes", url: "/notes", icon: NotebookPen },
-  { title: "Projects", url: "/projects", icon: FolderKanban },
-  { title: "Calendar", url: "/calendar", icon: CalendarDays },
   { title: "Plan Your Day", url: "/plan", icon: Clock },
   { title: "Mind Maps", url: "/mind-maps", icon: Network },
   { title: "Habits & Routines", url: "/habits", icon: Repeat },
   { title: "My Private Vault", url: "/vault", icon: ShieldCheck },
   { title: "Analytics", url: "/analytics", icon: BarChart3 },
-  { title: "Templates", url: "/templates", icon: LayoutTemplate },
   { title: "Recycle Bin", url: "/trash", icon: Trash2 },
 ] as const;
 
@@ -39,13 +36,11 @@ export function AppSidebar() {
   const { user, signOut } = useAuth();
   const { data: lists } = useLists();
   const { data: pages } = usePages();
-  const { data: projects } = useProjects();
   const { data: mindMaps } = useMindMaps();
 
-  const pinnedProjects = (projects || []).filter((p) => p.is_pinned);
-  const pinnedNotes = (pages || []).filter((p) => p.is_pinned);
+  const pinnedNotes = (pages || []).filter((p) => p.is_pinned && !p.project_id);
   const pinnedMindMaps = (mindMaps || []).filter((m) => m.is_pinned);
-  const totalPinned = pinnedProjects.length + pinnedNotes.length + pinnedMindMaps.length;
+  const totalPinned = pinnedNotes.length + pinnedMindMaps.length;
 
   const close = () => isMobile && setOpenMobile(false);
   const prefs = useSettings();
@@ -79,20 +74,6 @@ export function AppSidebar() {
               <CollapsibleContent>
                 <SidebarGroupContent>
                   <SidebarMenu>
-                    {pinnedProjects.map((p) => (
-                      <SidebarMenuItem key={`pinned-proj-${p.id}`}>
-                        <SidebarMenuButton
-                          asChild
-                          isActive={path === `/projects/${p.id}`}
-                          tooltip={`Project: ${p.title}`}
-                        >
-                          <Link to="/projects/$projectId" params={{ projectId: p.id }} onClick={close}>
-                            <FolderKanban className="text-primary" />
-                            <span className="truncate">{p.title}</span>
-                          </Link>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    ))}
                     {pinnedNotes.map((n) => (
                       <SidebarMenuItem key={`pinned-note-${n.id}`}>
                         <SidebarMenuButton
@@ -100,25 +81,10 @@ export function AppSidebar() {
                           isActive={path.includes(n.id)}
                           tooltip={`Note: ${pageTitle(n)}`}
                         >
-                          {n.project_id ? (
-                            <Link
-                              to="/projects/$projectId/$pageId"
-                              params={{ projectId: n.project_id, pageId: n.id }}
-                              onClick={close}
-                            >
-                              <NotebookPen className="text-blue-500" />
-                              <span className="truncate">{pageTitle(n)}</span>
-                            </Link>
-                          ) : (
-                            <Link
-                              to="/notes/$pageId"
-                              params={{ pageId: n.id }}
-                              onClick={close}
-                            >
-                              <NotebookPen className="text-blue-500" />
-                              <span className="truncate">{pageTitle(n)}</span>
-                            </Link>
-                          )}
+                          <Link to="/notes/$pageId" params={{ pageId: n.id }} onClick={close}>
+                            <NotebookPen className="text-blue-500" />
+                            <span className="truncate">{pageTitle(n)}</span>
+                          </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
                     ))}

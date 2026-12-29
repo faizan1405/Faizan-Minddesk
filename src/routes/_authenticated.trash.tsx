@@ -54,9 +54,7 @@ const filterTabs: { key: TrashFilter; label: string }[] = [
   { key: "all", label: "All Items" },
   { key: "note", label: "Notes" },
   { key: "task", label: "Tasks" },
-  { key: "project", label: "Projects" },
   { key: "mind_map", label: "Mind Maps" },
-  { key: "calendar", label: "Calendar" },
   { key: "habit", label: "Habits" },
 ];
 
@@ -142,7 +140,9 @@ export function RecycleBinPage() {
             )}
           </div>
           <p className="text-sm text-muted-foreground mt-1">
-            Items remain recoverable for 30 days before being automatically and permanently deleted.
+            {isPreservationActive
+              ? "Deleted items stay here until you restore them."
+              : "Items remain recoverable for 30 days before being automatically and permanently deleted."}
           </p>
         </div>
 
@@ -275,7 +275,7 @@ export function RecycleBinPage() {
             </div>
             <h3 className="mt-4 text-base font-semibold">Recycle Bin is empty</h3>
             <p className="mt-1 text-sm text-muted-foreground max-w-sm mx-auto">
-              Items you delete from tasks, notes, projects, mind maps, calendar, or habits will
+              Items you delete from tasks, notes, mind maps, or habits will
               remain here for 30 days.
             </p>
           </div>
@@ -323,7 +323,7 @@ export function RecycleBinPage() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                      {item.details && <span>{item.details}</span>}
+                      {item.details && <span className="min-w-0 break-words [overflow-wrap:anywhere]">{item.details}</span>}
                       <span>Deleted {formatDeletedDate(item.deleted_at)}</span>
                     </div>
                   </div>
@@ -333,7 +333,7 @@ export function RecycleBinPage() {
                 <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-border/40">
                   {/* Days remaining badge */}
                   <div>
-                    {daysLeft <= 0 ? (
+                    {isPreservationActive ? null : daysLeft <= 0 ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-destructive/15 px-2.5 py-1 text-xs font-medium text-destructive">
                         <AlertTriangle className="h-3 w-3" />
                         Expires today

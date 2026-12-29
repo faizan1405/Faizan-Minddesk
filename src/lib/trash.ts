@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/lib/api-client";
 import { listsKey, tasksKey } from "@/lib/tasks";
-import { pagesKey, projectsKey } from "@/lib/pages";
+import { pagesKey } from "@/lib/pages";
 
 export type TrashItemType =
   "note" | "task" | "task_list" | "project" | "mind_map" | "event" | "habit" | "routine";
@@ -54,9 +54,7 @@ export function useTrashActions() {
     qc.invalidateQueries({ queryKey: listsKey });
     qc.invalidateQueries({ queryKey: tasksKey });
     qc.invalidateQueries({ queryKey: pagesKey });
-    qc.invalidateQueries({ queryKey: projectsKey });
     qc.invalidateQueries({ queryKey: ["mind_maps"] });
-    qc.invalidateQueries({ queryKey: ["events"] });
     qc.invalidateQueries({ queryKey: ["habits"] });
     qc.invalidateQueries({ queryKey: ["analytics"] });
     qc.invalidateQueries({ queryKey: ["data-summary"] });

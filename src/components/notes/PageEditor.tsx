@@ -415,34 +415,19 @@ function LoadedEditor({
   const handleDelete = useCallback(() => {
     deletePage.mutate(page.id, {
       onSuccess: () => {
-        if (page.parent_id) {
-          if (page.project_id) {
-            navigate({
-              to: "/projects/$projectId/$pageId",
-              params: { projectId: page.project_id, pageId: page.parent_id },
-            });
-          } else {
-            navigate({ to: "/notes/$pageId", params: { pageId: page.parent_id } });
-          }
-        } else if (page.project_id) {
-          navigate({
-            to: "/projects/$projectId",
-            params: { projectId: page.project_id },
-          });
-        } else {
-          navigate({ to: "/notes" });
-        }
+        if (page.parent_id) navigate({ to: "/notes/$pageId", params: { pageId: page.parent_id } });
+        else navigate({ to: "/notes" });
       },
     });
-  }, [deletePage, navigate, page.id, page.parent_id, page.project_id]);
+  }, [deletePage, navigate, page.id, page.parent_id]);
 
   return (
     <div
       ref={editorContainerRef}
-      className="mx-auto w-full max-w-[720px] px-5 pb-32 pt-6 md:px-10 md:pt-10"
+      className="mx-auto w-full max-w-[720px] px-5 pb-32 pt-6 lg:px-10 lg:pt-10"
     >
-      <div className="mb-3 flex h-8 items-center justify-between">
-        <div data-note-actions className="flex items-center gap-2">
+      <div className="mb-3 flex min-h-8 flex-wrap items-center justify-between gap-2">
+        <div data-note-actions className="flex flex-wrap items-center gap-2">
           {/* Pin / Unpin button in opened note header */}
           <Button
             type="button"
@@ -461,7 +446,7 @@ function LoadedEditor({
               );
             }}
             className={cn(
-              "h-8 gap-1.5 rounded-lg border-border/70 bg-background/50 px-2.5 text-xs font-medium shadow-none transition-all hover:bg-accent active:scale-95",
+              "hidden h-8 gap-1.5 rounded-lg border-border/70 bg-background/50 px-2.5 text-xs font-medium shadow-none transition-all hover:bg-accent active:scale-95 md:inline-flex",
               isPinned
                 ? "border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400"
                 : "text-muted-foreground",
@@ -475,7 +460,7 @@ function LoadedEditor({
                 isPinned ? "rotate-45 fill-amber-500/30 text-amber-500" : "text-muted-foreground",
               )}
             />
-            <span>{isPinned ? "Pinned" : "Pin"}</span>
+            <span className="md:sr-only xl:not-sr-only">{isPinned ? "Pinned" : "Pin"}</span>
           </Button>
 
           <Button
@@ -493,7 +478,7 @@ function LoadedEditor({
             ) : (
               <Network className="h-3.5 w-3.5 text-primary" />
             )}
-            <span>Visualize as Mind Map</span>
+            <span className="md:sr-only xl:not-sr-only">Visualize as Mind Map</span>
           </Button>
           <Button
             type="button"
@@ -501,7 +486,7 @@ function LoadedEditor({
             size="sm"
             onClick={handleExportPdf}
             disabled={isExporting}
-            className="h-8 gap-1.5 rounded-lg border-border/70 bg-background/50 px-2.5 text-xs font-medium text-muted-foreground shadow-none transition-all hover:bg-accent hover:text-foreground active:scale-95"
+            className="hidden md:inline-flex h-8 gap-1.5 rounded-lg border-border/70 bg-background/50 px-2.5 text-xs font-medium text-muted-foreground shadow-none transition-all hover:bg-accent hover:text-foreground active:scale-95"
             title="Export note as PDF"
             aria-label="Export as PDF"
           >
@@ -510,7 +495,7 @@ function LoadedEditor({
             ) : (
               <FileDown className="h-3.5 w-3.5 text-primary" />
             )}
-            <span>Export as PDF</span>
+            <span className="md:sr-only xl:not-sr-only">Export as PDF</span>
           </Button>
           <Button
             type="button"
@@ -518,12 +503,12 @@ function LoadedEditor({
             size="sm"
             onClick={() => setDeleting(true)}
             disabled={Boolean(deletePage?.isPending)}
-            className="h-8 gap-1.5 rounded-lg border-border/70 bg-background/50 px-2.5 text-xs font-medium text-destructive hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive active:scale-95"
+            className="hidden md:inline-flex h-8 gap-1.5 rounded-lg border-border/70 bg-background/50 px-2.5 text-xs font-medium text-destructive hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive active:scale-95"
             title="Delete note"
             aria-label="Delete note"
           >
             <Trash2 className="h-3.5 w-3.5" />
-            <span>Delete</span>
+            <span className="md:sr-only xl:not-sr-only">Delete</span>
           </Button>
         </div>
         <SaveStatus
@@ -580,14 +565,12 @@ function LoadedEditor({
             setFocusFirst((n) => n + 1);
           }
         }}
-        className="mb-4 block w-full resize-none overflow-hidden bg-transparent text-3xl font-semibold leading-tight tracking-tight outline-none placeholder:text-muted-foreground/50 md:text-4xl"
+        className="mb-4 block w-full resize-none overflow-hidden bg-transparent text-3xl font-semibold leading-tight tracking-tight outline-none placeholder:text-muted-foreground/50 lg:text-4xl"
       />
       <BlockEditor
         blocks={blocks}
         onChange={(b, isTyping, cursor) => edit({ blocks: b }, isTyping, cursor ?? undefined)}
         focusFirstSignal={focusFirst}
-        onExportPdf={handleExportPdf}
-        isExporting={isExporting}
         canUndo={canUndo}
         canRedo={canRedo}
         onUndo={handleUndo}

@@ -46,7 +46,7 @@ export function TaskItem({
       <div className={cn("flex items-start gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-accent/60", isSub && "py-1.5")}>
         <CompleteToggle task={task} onToggle={() => actions.toggleComplete(task)} />
         <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setEditing(true)}>
-          <div className={cn("break-words text-sm leading-5", task.completed && "text-muted-foreground line-through")}>
+          <div className={cn("line-clamp-3 break-words text-sm leading-5", task.completed && "text-muted-foreground line-through")}>
             {task.title}
           </div>
           {task.description && !task.completed && (
@@ -130,7 +130,7 @@ export function TaskItem({
 
       <TaskEditDialog open={editing} onOpenChange={setEditing} task={task} subtasks={subtasks} lists={lists} />
       <ConfirmDialog open={confirm} onOpenChange={setConfirm} title="Delete this task?"
-        description={subtasks.length ? "Its subtasks will be deleted too. This can't be undone." : "This can't be undone."}
+        description={subtasks.length ? "This task and its subtasks will move to the Recycle Bin." : "This task will move to the Recycle Bin."}
         onConfirm={() => actions.deleteTask.mutate(task.id)} />
     </div>
   );

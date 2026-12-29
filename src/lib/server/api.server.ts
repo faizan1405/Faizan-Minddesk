@@ -255,16 +255,8 @@ export function defined<T extends object>(o: T) {
   };
 }
 
-// ---------- notes & projects ----------
-import type { Page as DbPage, Project as DbProject } from "@prisma/client";
-export const projectDto = (p: DbProject) => ({
-  id: p.id,
-  title: p.title,
-  position: p.position,
-  is_pinned: Boolean(p.isPinned),
-  created_at: p.createdAt.toISOString(),
-  updated_at: p.updatedAt.toISOString(),
-});
+// ---------- notes ----------
+import type { Page as DbPage } from "@prisma/client";
 export const pageMetaDto = (p: Omit<DbPage, "content">) => ({
   id: p.id,
   project_id: p.projectId,
@@ -290,70 +282,9 @@ export const pageMetaSelect = {
   deletedAt: true,
 } as const;
 
-// ---------- calendar ----------
-import type { Event as DbEvent } from "@prisma/client";
-import { z } from "zod";
-export const eventDto = (e: DbEvent) => ({
-  id: e.id,
-  title: e.title,
-  description: e.description,
-  location: e.location,
-  start_at: e.startAt.toISOString(),
-  end_at: e.endAt.toISOString(),
-  all_day: e.allDay,
-  color: e.color,
-  recurrence_rule: e.recurrenceRule,
-  time_zone: e.timeZone,
-  created_at: e.createdAt.toISOString(),
-  updated_at: e.updatedAt.toISOString(),
-});
-export const EVENT_COLORS = ["blue", "green", "amber", "red", "violet", "teal", "gray"] as const;
-export const EventInput = z.object({
-  title: z.string().trim().min(1).max(300),
-  description: z.string().max(10000).nullable().optional(),
-  location: z.string().trim().max(300).nullable().optional(),
-  start_at: z.string().datetime(),
-  end_at: z.string().datetime(),
-  all_day: z.boolean(),
-  color: z.enum(EVENT_COLORS),
-  recurrence_rule: z.enum(["FREQ=DAILY", "FREQ=WEEKLY", "FREQ=MONTHLY", "FREQ=YEARLY"]).nullable(),
-  time_zone: z.string().min(1).max(64),
-});
-/** Validate and convert an event body into Prisma data. */
-export function eventData(raw: unknown) {
-  const b = EventInput.parse(raw);
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: b.time_zone });
-  } catch {
-    throw new ApiError(400, "Unknown time zone");
-  }
-  const startAt = new Date(b.start_at);
-  const endAt = new Date(b.end_at);
-  if (b.all_day) {
-    const midnight = (d: Date) =>
-      d.getUTCHours() + d.getUTCMinutes() + d.getUTCSeconds() + d.getUTCMilliseconds() === 0;
-    if (!midnight(startAt) || !midnight(endAt))
-      throw new ApiError(400, "All-day events must use whole dates");
-    if (endAt < startAt) throw new ApiError(400, "End date can't be before the start date");
-  } else if (endAt <= startAt) {
-    throw new ApiError(400, "End must be after the start");
-  }
-  if (endAt.getTime() - startAt.getTime() > 366 * 864e5)
-    throw new ApiError(400, "Events can't be longer than a year");
-  return {
-    title: b.title,
-    description: b.description?.trim() || null,
-    location: b.location?.trim() || null,
-    startAt,
-    endAt,
-    allDay: b.all_day,
-    color: b.color,
-    recurrenceRule: b.recurrence_rule,
-    timeZone: b.time_zone,
-  };
-}
-
 // ---------- plan your day ----------
+import { z } from "zod";
+export const EVENT_COLORS = ["blue", "green", "amber", "red", "violet", "teal", "gray"] as const;
 import type {
   FocusSession as DbFocus,
   PlanActivity as DbAct,

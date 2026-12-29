@@ -148,7 +148,7 @@ export function DateTimeSection() {
   const now = new Date();
   return (
     <div className="space-y-4">
-      <Card title="Time zone" description="Used for today's date, the calendar, Plan Your Day and habits. Saved events and history are not changed.">
+      <Card title="Time zone" description="Used for today's date, Plan Your Day and habits. Saved history is not changed.">
         <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); if (valid) set("time_zone", tz.trim()); }}>
           <Input list="md-zones" value={tz} onChange={(e) => setTz(e.target.value)} aria-label="Time zone" aria-invalid={!valid}
             className="h-11 rounded-xl" placeholder="Asia/Kolkata" />
@@ -163,7 +163,7 @@ export function DateTimeSection() {
           <Segmented label="Clock format" value={s.clock} onChange={(v) => set("clock", v)}
             options={[{ value: "12", label: "12-hour" }, { value: "24", label: "24-hour" }]} />
         </Row>
-        <Row label="Week starts on" hint="Calendar month and week views.">
+        <Row label="Week starts on" hint="Date picker and weekly summaries.">
           <Segmented label="Week starts on" value={s.week_start} onChange={(v) => set("week_start", v)}
             options={[{ value: "monday", label: "Monday" }, { value: "sunday", label: "Sunday" }]} />
         </Row>
@@ -305,8 +305,11 @@ export function AccessibilitySection() {
 // ---------------- 8. Data & Backup ----------------
 type Counts = Record<"task_lists" | "tasks" | "notes" | "project_pages" | "projects" | "events" | "plan_activities" | "mind_maps" | "habits" | "routines", number> & { preservation_mode?: boolean };
 const COUNT_LABEL: [keyof Counts, string][] = [
-  ["tasks", "Tasks"], ["task_lists", "Task lists"], ["notes", "Notes"], ["projects", "Projects"], ["project_pages", "Project pages"],
-  ["events", "Calendar events"], ["plan_activities", "Planned activities"], ["mind_maps", "Mind maps"], ["habits", "Habits"], ["routines", "Routines"],
+  ["tasks", "Tasks"], ["task_lists", "Task lists"], ["notes", "Notes"], ["plan_activities", "Planned activities"], ["mind_maps", "Mind maps"], ["habits", "Habits"], ["routines", "Routines"],
+];
+// Records from the removed Projects and Calendar screens stay stored; they are listed only when some exist.
+const OLD_COUNT_LABEL: [keyof Counts, string][] = [
+  ["projects", "Old projects (kept)"], ["project_pages", "Old project pages (kept)"], ["events", "Old calendar events (kept)"],
 ];
 
 export function DataSection() {
@@ -343,7 +346,7 @@ export function DataSection() {
           <p className="text-sm text-destructive">Couldn't load counts. <button className="underline" onClick={() => counts.refetch()}>Retry</button></p>
         ) : (
           <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {COUNT_LABEL.map(([k, l]) => (
+            {[...COUNT_LABEL, ...OLD_COUNT_LABEL.filter(([k]) => Number(counts.data[k]) > 0)].map(([k, l]) => (
               <div key={k} className="rounded-xl bg-muted/50 px-3 py-2">
                 <dt className="text-xs text-muted-foreground">{l}</dt>
                 <dd className="text-lg font-semibold tabular-nums">{counts.data[k]}</dd>
@@ -352,7 +355,7 @@ export function DataSection() {
           </dl>
         )}
       </Card>
-      <Card title="Export my data" description="Downloads a JSON backup (format minddesk-backup, version 1) with tasks, notes, projects, calendar, plans, mind maps, habits and your preferences. Passwords and sign-in data are never included.">
+      <Card title="Export my data" description="Downloads a JSON backup (format minddesk-backup, version 1) with tasks, notes, plans, mind maps, habits and your preferences (older project and calendar records are included too). Passwords and sign-in data are never included.">
         <Button onClick={exportData} disabled={exporting} className="h-11 gap-2 rounded-xl">
           {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Export my data
         </Button>
@@ -361,7 +364,7 @@ export function DataSection() {
       <Card title="Import a backup">
         <p className="text-sm text-muted-foreground">Restoring from a backup isn't available yet. Keep your exported files safe — they'll work with import once it's added.</p>
       </Card>
-      <Card tone="danger" title="Delete workspace data" description="Permanently deletes all your tasks, lists, notes, projects, calendar events, plans and focus history, mind maps, habits and routines. Your account, sign-in, preferences, and My Private Vault (passwords & documents) remain safe.">
+      <Card tone="danger" title="Delete workspace data" description="Permanently deletes all your tasks, lists, notes, old project and calendar records, plans and focus history, mind maps, habits and routines. Your account, sign-in, preferences, and My Private Vault (passwords & documents) remain safe.">
         <Button variant="destructive" className="h-11 rounded-xl" disabled={!!user?.preview || isPreservationActive} onClick={() => setDelOpen(true)}>
           {isPreservationActive ? "Workspace deletion disabled" : "Delete workspace data…"}
         </Button>

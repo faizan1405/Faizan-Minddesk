@@ -15,18 +15,12 @@ import {
 import { TextPromptDialog } from "@/components/app/TextPromptDialog";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 
-export type Scope = { kind: "notes" } | { kind: "project"; projectId: string };
+export type Scope = { kind: "notes" };
 
 export function PageLink({
-  scope, pageId, className, children, onClick,
+  pageId, className, children, onClick,
 }: { scope: Scope; pageId: string; className?: string; children: ReactNode; onClick?: (() => void) | undefined }) {
-  return scope.kind === "notes" ? (
-    <Link to="/notes/$pageId" params={{ pageId }} className={className} onClick={onClick}>{children}</Link>
-  ) : (
-    <Link to="/projects/$projectId/$pageId" params={{ projectId: scope.projectId, pageId }} className={className} onClick={onClick}>
-      {children}
-    </Link>
-  );
+  return <Link to="/notes/$pageId" params={{ pageId }} className={className} onClick={onClick}>{children}</Link>;
 }
 
 export function PageTree({

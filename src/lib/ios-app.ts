@@ -126,5 +126,5 @@ export async function hasNewVersion(): Promise<boolean> {
 
 /** Pages where a pull-down belongs to the page itself: open editors, maps and the encrypted vault. */
 export function pullToRefreshAllowed(path: string): boolean {
-  return !/^\/(vault|auth|calendar|notes\/.+|mind-maps\/.+|projects\/[^/]+\/.+)/.test(path);
+  return !/^\/(vault|auth|notes\/.+|mind-maps\/.+)/.test(path);
 }

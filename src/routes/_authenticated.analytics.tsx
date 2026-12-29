@@ -87,7 +87,7 @@ export function ProductivityAnalyticsPage() {
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-6 md:px-8 md:py-8 space-y-8">
       {/* Page Header with Time Range Switcher */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <div className="flex items-center gap-2">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -115,7 +115,7 @@ export function ProductivityAnalyticsPage() {
                   type="button"
                   onClick={() => setRange(r)}
                   className={cn(
-                    "rounded-lg px-3 py-1.5 font-medium transition-all duration-150",
+                    "whitespace-nowrap rounded-lg px-3 py-1.5 font-medium transition-all duration-150",
                     active
                       ? "bg-primary text-primary-foreground shadow-sm"
                       : "text-muted-foreground hover:text-foreground",
@@ -138,7 +138,7 @@ export function ProductivityAnalyticsPage() {
       </div>
 
       {/* Top 5 Metric Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {/* Metric 1: Tasks Completed */}
         <MetricCard
           title="Tasks Completed"

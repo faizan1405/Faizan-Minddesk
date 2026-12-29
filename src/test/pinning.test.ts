@@ -6,23 +6,16 @@ describe("Pinning System (Feature 2)", () => {
     vi.resetModules();
   });
 
-  it("persists is_pinned state across pages, projects, and mind maps in Preview Mode", async () => {
+  it("persists is_pinned state across notes and mind maps in Preview Mode", async () => {
     const { previewRequest } = await import("@/lib/preview/adapter");
 
-    // 1. Create a Project
-    const projRes = previewRequest("POST", "/api/projects", { title: "Pinned Project Alpha" });
-    expect(projRes.status).toBe(201);
-    const project = projRes.data as { id: string; is_pinned?: boolean };
-    expect(project.is_pinned).toBe(false);
-
-    // 2. Create a Page inside project
+    // 1. Create a note
     const pageRes = previewRequest("POST", "/api/pages", {
-      title: "Nested Note",
-      project_id: project.id,
+      title: "Pinned Note",
       content: { blocks: [{ id: "b1", type: "p", text: "Hello" }] },
     });
     expect(pageRes.status).toBe(201);
-    const page = pageRes.data as { id: string; is_pinned?: boolean; project_id: string };
+    const page = pageRes.data as { id: string; is_pinned?: boolean };
     expect(page.is_pinned).toBe(false);
 
     // 3. Create a Mind Map
@@ -33,15 +26,6 @@ describe("Pinning System (Feature 2)", () => {
     expect(mapRes.status).toBe(201);
     const map = mapRes.data as { id: string; is_pinned?: boolean };
     expect(map.is_pinned).toBe(false);
-
-    // 4. Pin the Project
-    const pinProjRes = previewRequest("PATCH", `/api/projects/${project.id}`, { is_pinned: true });
-    expect(pinProjRes.status).toBe(200);
-    expect((pinProjRes.data as { is_pinned: boolean }).is_pinned).toBe(true);
-
-    // Verify pinning a project does NOT automatically pin the pages inside it
-    const getPageCheck = previewRequest("GET", `/api/pages/${page.id}`);
-    expect((getPageCheck.data as { is_pinned?: boolean }).is_pinned).toBe(false);
 
     // 5. Pin the Page and Mind Map
     const pinPageRes = previewRequest("PATCH", `/api/pages/${page.id}`, { is_pinned: true });
@@ -55,11 +39,6 @@ describe("Pinning System (Feature 2)", () => {
     // 6. Simulate reload with fresh JS context
     vi.resetModules();
     const { previewRequest: freshPreviewRequest } = await import("@/lib/preview/adapter");
-
-    const reloadedProj = freshPreviewRequest("GET", "/api/projects");
-    const projList = reloadedProj.data as Array<{ id: string; is_pinned?: boolean }>;
-    const foundProj = projList.find((p) => p.id === project.id);
-    expect(foundProj?.is_pinned).toBe(true);
 
     const reloadedPage = freshPreviewRequest("GET", `/api/pages/${page.id}`);
     expect((reloadedPage.data as { is_pinned?: boolean }).is_pinned).toBe(true);

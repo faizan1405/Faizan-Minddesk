@@ -16,7 +16,6 @@ import {
   Code2,
   Copy,
   CopyPlus,
-  FileDown,
   GripVertical,
   Heading1,
   Heading2,
@@ -132,8 +131,6 @@ export function BlockEditor({
   blocks,
   onChange,
   focusFirstSignal,
-  onExportPdf,
-  isExporting,
   canUndo,
   canRedo,
   onUndo,
@@ -147,8 +144,6 @@ export function BlockEditor({
     cursor?: FocusTarget | null,
   ) => void;
   focusFirstSignal?: number;
-  onExportPdf?: () => void;
-  isExporting?: boolean;
   canUndo?: boolean;
   canRedo?: boolean;
   onUndo?: () => void;
@@ -980,28 +975,6 @@ export function BlockEditor({
         >
           <Minus className="h-4 w-4" />
         </button>
-
-        {onExportPdf && (
-          <>
-            <div className="ml-auto hidden h-5 w-px bg-border/60 md:block" aria-hidden />
-            <button
-              type="button"
-              title="Export note as PDF"
-              aria-label="Export as PDF"
-              disabled={isExporting}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={onExportPdf}
-              className="flex h-8 items-center gap-1.5 rounded-lg border border-border/60 bg-muted/30 px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground active:scale-95 disabled:opacity-50"
-            >
-              {isExporting ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-              ) : (
-                <FileDown className="h-3.5 w-3.5 text-primary" />
-              )}
-              <span className="hidden sm:inline">Export PDF</span>
-            </button>
-          </>
-        )}
       </div>
 
       {/* Block List */}

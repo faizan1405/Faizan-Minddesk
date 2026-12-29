@@ -1,11 +1,11 @@
 // User preferences: one validated JSON document per user (shared by server, preview adapter and UI).
 import { z } from "zod";
 
-export const START_PAGES = ["tasks", "starred", "notes", "projects", "calendar", "plan", "mind-maps", "habits", "analytics", "templates"] as const;
+export const START_PAGES = ["tasks", "starred", "notes", "plan", "mind-maps", "habits", "analytics"] as const;
 export const START_PAGE_LABEL: Record<(typeof START_PAGES)[number], string> = {
-  tasks: "My Tasks", starred: "Starred", notes: "Notes", projects: "Projects", calendar: "Calendar",
+  tasks: "My Tasks", starred: "Starred", notes: "Notes", 
   plan: "Plan Your Day", "mind-maps": "Mind Maps", habits: "Habits & Routines",
-  analytics: "Productivity Analytics", templates: "Template Library",
+  analytics: "Productivity Analytics",
 };
 
 export function isTimeZone(tz: string) {
@@ -74,5 +74,3 @@ export const PasswordChange = z.object({
   current_password: z.string().min(1).max(200),
   new_password: z.string().min(8, "Use at least 8 characters").max(200),
 });
-export const BACKUP_FORMAT = "minddesk-backup";
-export const BACKUP_VERSION = 1;

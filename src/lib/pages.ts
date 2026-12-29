@@ -3,14 +3,6 @@ import { toast } from "sonner";
 import { api } from "@/lib/api-client";
 import type { PageContent } from "@/lib/page-content";
 
-export type Project = {
-  id: string;
-  title: string;
-  position: number;
-  is_pinned?: boolean | undefined;
-  created_at: string;
-  updated_at: string;
-};
 export type PageMeta = {
   id: string;
   project_id: string | null;
@@ -24,12 +16,9 @@ export type PageMeta = {
 };
 export type PageFull = PageMeta & { content: PageContent };
 
-export const projectsKey = ["projects"] as const;
 export const pagesKey = ["pages"] as const;
 export const pageKey = (id: string) => ["page", id] as const;
 
-export const useProjects = () =>
-  useQuery({ queryKey: projectsKey, queryFn: () => api<Project[]>("/api/projects") });
 export const usePages = () =>
   useQuery({ queryKey: pagesKey, queryFn: () => api<PageMeta[]>("/api/pages") });
 export const usePage = (id: string) =>
@@ -49,7 +38,6 @@ const fail = (msg: string) => (e: unknown) =>
 export function usePageActions() {
   const qc = useQueryClient();
   const refreshPages = () => qc.invalidateQueries({ queryKey: pagesKey });
-  const refreshProjects = () => qc.invalidateQueries({ queryKey: projectsKey });
 
   const createPage = useMutation({
     mutationFn: (input: {
@@ -94,55 +82,11 @@ export function usePageActions() {
     onError: fail("Couldn't delete page"),
   });
 
-  const createProject = useMutation({
-    mutationFn: (title: string) =>
-      api<Project>("/api/projects", { method: "POST", body: { title } }),
-    onSuccess: () => {
-      refreshProjects();
-      toast.success("Project created");
-    },
-    onError: fail("Couldn't create project"),
-  });
-
-  const renameProject = useMutation({
-    mutationFn: ({ id, title }: { id: string; title: string }) =>
-      api<Project>(`/api/projects/${id}`, { method: "PATCH", body: { title } }),
-    onSuccess: refreshProjects,
-    onError: fail("Couldn't rename project"),
-  });
-
-  const togglePinProject = useMutation({
-    mutationFn: ({ id, pinned }: { id: string; pinned: boolean }) =>
-      api<Project>(`/api/projects/${id}`, { method: "PATCH", body: { is_pinned: pinned } }),
-    onSuccess: (proj) => {
-      qc.setQueryData<Project[]>(projectsKey, (old) =>
-        old?.map((p) => (p.id === proj.id ? { ...p, is_pinned: Boolean(proj.is_pinned) } : p)),
-      );
-      refreshProjects();
-      toast.success(proj.is_pinned ? "Project pinned" : "Project unpinned");
-    },
-    onError: fail("Couldn't update project pin"),
-  });
-
-  const deleteProject = useMutation({
-    mutationFn: (id: string) => api(`/api/projects/${id}`, { method: "DELETE" }),
-    onSuccess: () => {
-      refreshProjects();
-      refreshPages();
-      toast.success("Project deleted");
-    },
-    onError: fail("Couldn't delete project"),
-  });
-
   return {
     createPage,
     renamePage,
     togglePinPage,
     deletePage,
-    createProject,
-    renameProject,
-    togglePinProject,
-    deleteProject,
   };
 }
 

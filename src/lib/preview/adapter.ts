@@ -521,35 +521,6 @@ function handlePreviewRequest(
       remove(db.tasks, (t) => t.id === id || t["parent_id"] === id);
       return ok({ ok: true });
 
-    // ---- projects ----
-    case "GET /projects":
-      return ok(sortPos(db.projects));
-    case "POST /projects": {
-      const r = {
-        id: uid(),
-        title: String(b["title"]).trim(),
-        position: Date.now(),
-        is_pinned: false,
-        created_at: now(),
-        updated_at: now(),
-      };
-      db.projects.push(r);
-      return ok(r, 201);
-    }
-    case "PATCH /projects/:x": {
-      const r = find(db.projects, id);
-      if (!r) return err(404, "Project not found");
-      const patchData: Record<string, unknown> = {};
-      if (b["title"] !== undefined) patchData["title"] = b["title"];
-      if (b["is_pinned"] !== undefined) patchData["is_pinned"] = Boolean(b["is_pinned"]);
-      return ok(touch(r, patchData));
-    }
-    case "DELETE /projects/:x":
-      if (!find(db.projects, id)) return err(404, "Project not found");
-      remove(db.projects, (r) => r.id === id);
-      remove(db.pages, (r) => r["project_id"] === id);
-      return ok({ ok: true });
-
     // ---- pages ----
     case "GET /pages":
       return ok(sortPos(db.pages));
@@ -603,38 +574,6 @@ function handlePreviewRequest(
       remove(db.pages, (r) => ids.has(r.id));
       return ok({ ok: true });
     }
-
-    // ---- calendar ----
-    case "GET /events": {
-      const from = q.get("from") ?? "",
-        to = q.get("to") ?? "";
-      return ok(
-        db.events.filter(
-          (e) =>
-            e["recurrence_rule"] ||
-            ((e["start_at"] as string) <= to && (e["end_at"] as string) >= from.slice(0, 10)),
-        ),
-      );
-    }
-    case "POST /events": {
-      if (!b["title"] || (!b["all_day"] && String(b["end_at"]) <= String(b["start_at"])))
-        return err(400, "End must be after the start");
-      const r = { ...b, id: uid(), created_at: now(), updated_at: now() } as Row;
-      db.events.push(r);
-      return ok(r, 201);
-    }
-    case "GET /events/:x": {
-      const r = find(db.events, id);
-      return r ? ok(r) : err(404, "Event not found");
-    }
-    case "PUT /events/:x": {
-      const r = find(db.events, id);
-      return r ? ok(touch(r, b)) : err(404, "Event not found");
-    }
-    case "DELETE /events/:x":
-      if (!find(db.events, id)) return err(404, "Event not found");
-      remove(db.events, (r) => r.id === id);
-      return ok({ ok: true });
   }
 
   // ---- habits & routines (same validation as the server) ----

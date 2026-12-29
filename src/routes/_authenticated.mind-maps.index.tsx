@@ -160,7 +160,7 @@ function MapCard({ map }: { map: MindMapMeta }) {
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   return (
-    <div className="group relative rounded-2xl border bg-card transition-colors hover:border-primary/40">
+    <div className="group relative min-w-0 rounded-2xl border bg-card transition-colors hover:border-primary/40">
       <Link to="/mind-maps/$mapId" params={{ mapId: map.id }} className="block p-5 pr-12">
         <Network className="mb-4 h-5 w-5 text-primary" />
         <div className="flex items-center gap-1.5 font-medium">

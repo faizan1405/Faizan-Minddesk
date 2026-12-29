@@ -124,7 +124,7 @@ function PlanPage() {
             </div>
           </section>
 
-          <div className="mt-6 grid gap-6 md:grid-cols-[1fr_16rem]">
+          <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]">
             <section aria-label="Schedule">
               <h2 className="mb-2 text-sm font-semibold">Schedule</h2>
               {blocks.length === 0 ? (
