@@ -33,7 +33,11 @@ async function realFetch<T>(path: string, init: Init): Promise<T> {
   const req: RequestInit = { method: init.method ?? "GET", credentials: "same-origin" };
   if (init.body !== undefined) {
     req.headers = { "content-type": "application/json" };
-    req.body = JSON.stringify(init.body);
+    const body = JSON.stringify(init.body);
+    req.body = body;
+    // Lets a save finish when the phone app is being closed (browsers cap keepalive bodies at 64 KB).
+    if (typeof document !== "undefined" && document.visibilityState === "hidden" && new Blob([body]).size < 60_000)
+      req.keepalive = true;
   }
   const res = await fetch(path, req);
   const data = await res.json().catch(() => null);

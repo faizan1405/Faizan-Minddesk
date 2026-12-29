@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { useScreenAwake } from "@/hooks/use-screen-awake";
 import { colorVar } from "@/lib/calendar";
 import { playChime, useSettings } from "@/hooks/use-settings";
 import { fmtMinute, useFocusSessions, usePlanActions, type Block, type PlanCategory } from "@/lib/plan";
@@ -64,6 +65,8 @@ export function FocusMode({
   const running = t.endsAt !== null;
   const remaining = running ? t.endsAt! - Date.now() : t.remainingMs;
   const started = t.sessionStartedAt !== null;
+
+  useScreenAwake(open && running);
 
   // Re-render a few times per second while running; also recompute when the tab becomes visible.
   useEffect(() => {
@@ -144,7 +147,7 @@ export function FocusMode({
 
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent className="flex h-[100dvh] max-w-none flex-col items-center justify-center gap-0 rounded-none border-0 p-4 sm:h-[100dvh] sm:max-w-none sm:rounded-none [&>button:last-child]:hidden">
+      <DialogContent data-fullscreen="" className="flex h-[100dvh] max-w-none flex-col items-center justify-center gap-0 rounded-none border-0 p-4 sm:h-[100dvh] sm:max-w-none sm:rounded-none [&>button:last-child]:hidden">
         <button type="button" onClick={() => close(false)} aria-label="Close focus mode"
           className="absolute right-4 top-4 rounded-full p-2 text-muted-foreground hover:bg-accent hover:text-foreground">
           <X className="h-5 w-5" />

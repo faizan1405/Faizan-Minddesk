@@ -22,6 +22,7 @@ import {
   Tag,
   Hash,
 } from "lucide-react";
+import { isIosApp } from "@/lib/ios-app";
 import { toast } from "sonner";
 import { type DecryptedDocumentItem, useVault } from "./VaultContext";
 import { downloadVaultAttachmentApi } from "@/lib/vault-client";
@@ -140,7 +141,7 @@ export function DocumentViewerModal({
     window.document.body.appendChild(a);
     a.click();
     window.document.body.removeChild(a);
-    toast.success("Download started.");
+    if (!isIosApp()) toast.success("Download started.");
   };
 
   const copyNotes = async () => {
@@ -234,7 +235,7 @@ export function DocumentViewerModal({
               <FileIcon className="h-8 w-8 text-muted-foreground/60" />
               <p className="text-xs">No attachment available to preview.</p>
             </div>
-          ) : isPdf ? (
+          ) : isPdf && !isIosApp() ? (
             <iframe
               src={blobUrl}
               title={doc.data.title}
@@ -262,7 +263,7 @@ export function DocumentViewerModal({
               </div>
               <Button size="sm" onClick={handleDownload} className="gap-1.5 text-xs">
                 <Download className="h-3.5 w-3.5" />
-                Download Decrypted File
+                {isIosApp() ? "Open or Share File" : "Download Decrypted File"}
               </Button>
             </div>
           )}

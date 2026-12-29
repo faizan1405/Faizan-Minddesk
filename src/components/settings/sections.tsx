@@ -1,3 +1,4 @@
+import { isIosApp } from "@/lib/ios-app";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -327,7 +328,7 @@ export function DataSection() {
       a.download = `minddesk-backup-${new Date().toISOString().slice(0, 10)}.json`;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 30_000);
-      toast.success("Backup downloaded");
+      toast.success(isIosApp() ? "Backup ready" : "Backup downloaded");
     } catch (e) {
       toast.error("Couldn't export", { description: e instanceof Error ? e.message : undefined });
     } finally {

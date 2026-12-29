@@ -53,7 +53,7 @@ function AllTasks() {
   }
 
   return (
-    <div className="flex h-[calc(100vh-3.5rem)] flex-col">
+    <div className="ios-fill flex h-[calc(100vh-3.5rem)] flex-col">
       <div className="flex items-center justify-between px-6 pb-2 pt-5">
         <h1 className="text-xl font-semibold tracking-tight">All Tasks</h1>
         <NewListButton variant="outline" />

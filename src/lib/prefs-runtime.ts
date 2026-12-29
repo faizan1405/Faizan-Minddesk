@@ -2,6 +2,7 @@
 // The authoritative copy lives on the server (user_settings); this module only lets plain
 // helper functions (time formatting, week start, "today") read the current values.
 import { DEFAULT_SETTINGS, type Settings } from "@/lib/settings-shared";
+import { setIosThemeColor } from "@/lib/ios-app";
 
 export const prefs: { timeZone: string; clock: "12" | "24"; weekStart: 0 | 1 } = {
   timeZone: DEFAULT_SETTINGS.time_zone,
@@ -30,6 +31,7 @@ export function applyAppearance(a: Appearance) {
   el.classList.toggle("dark", t === "dark");
   el.classList.toggle("light", t === "light");
   el.style.colorScheme = t;
+  setIosThemeColor(t);
   el.dataset["accent"] = a.accent;
   el.dataset["density"] = a.density;
   el.dataset["text"] = a.text_size;

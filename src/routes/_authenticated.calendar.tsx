@@ -95,7 +95,7 @@ function CalendarPage() {
   const showDay = (d: string) => go({ view: "day", date: d });
 
   return (
-    <div className="flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col">
+    <div className="ios-fill flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col">
       <header className="flex flex-wrap items-center gap-2 border-b px-3 py-3 md:px-6">
         <Button variant="outline" size="sm" className="rounded-full" onClick={() => go({ date: todayKey(tz) })}>Today</Button>
         <div className="flex">

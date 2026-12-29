@@ -24,6 +24,8 @@ import { ErrorState, LoadingState } from "@/components/app/PageStates";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { isIosApp } from "@/lib/ios-app";
+import { versionOfOwnSave } from "@/lib/own-save";
 
 type Status = "saved" | "dirty" | "saving" | "error" | "conflict";
 const DEBOUNCE_MS = 800;
@@ -130,6 +132,8 @@ function LoadedEditor({
   const dirty = useRef(false);
   const inFlight = useRef(false);
   const blocked = useRef(false);
+  // Last save whose answer never arrived (e.g. the phone app was closed mid-save).
+  const unanswered = useRef<{ title: string; blocks: Block[] } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const flush = useCallback(async () => {
@@ -153,15 +157,32 @@ function LoadedEditor({
         },
       });
       version.current = res.version;
+      unanswered.current = null;
       setPageTitleInCache(qc, page.id, res.title);
       setStatus(dirty.current ? "dirty" : "saved");
     } catch (e) {
       dirty.current = true;
       errored = true;
       if (e instanceof ApiRequestError && e.status === 409) {
-        blocked.current = true;
-        setStatus("conflict");
+        // Our own unanswered save may be what moved the version on; then nothing is in conflict.
+        const ownVersion = await versionOfOwnSave<PageFull>(
+          `/api/pages/${page.id}`,
+          unanswered.current,
+          (p) => ({ title: p.title, blocks: p.content.blocks }),
+        );
+        unanswered.current = null;
+        if (ownVersion !== null) {
+          version.current = ownVersion;
+          errored = false;
+        } else {
+          blocked.current = true;
+          setStatus("conflict");
+        }
       } else {
+        if (!(e instanceof ApiRequestError)) unanswered.current = snapshot;
+        // iPhone often fails the first request after waking up, so try again without a tap.
+        if (isIosApp() && !(e instanceof ApiRequestError))
+          timer.current = setTimeout(() => void flushRef.current(), 4000);
         setStatus("error");
       }
     } finally {
@@ -323,7 +344,8 @@ function LoadedEditor({
   // Save pending changes when leaving the page or the tab.
   useEffect(() => {
     const onHide = () => {
-      if (document.visibilityState === "hidden") void flush();
+      // On hide: save now. On return: retry a save that the phone cut off (does nothing when all is saved).
+      void flush();
     };
     const onUnload = (e: BeforeUnloadEvent) => {
       if (dirty.current || inFlight.current) {
@@ -420,7 +442,7 @@ function LoadedEditor({
       className="mx-auto w-full max-w-[720px] px-5 pb-32 pt-6 md:px-10 md:pt-10"
     >
       <div className="mb-3 flex h-8 items-center justify-between">
-        <div className="flex items-center gap-2">
+        <div data-note-actions className="flex items-center gap-2">
           {/* Pin / Unpin button in opened note header */}
           <Button
             type="button"

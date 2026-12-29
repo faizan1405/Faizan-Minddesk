@@ -90,6 +90,8 @@ import { NodePanel, type NodeActions, type PanelTab } from "./NodePanel";
 import { ContextToolbar } from "./ContextToolbar";
 import { ExportMindMapDialog } from "./ExportMindMapDialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { isIosApp } from "@/lib/ios-app";
+import { versionOfOwnSave } from "@/lib/own-save";
 import { cn } from "@/lib/utils";
 
 const nodeTypes = { topic: TopicNode };
@@ -180,6 +182,8 @@ function Editor({ map }: { map: MindMapFull }) {
   const inFlight = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const conflict = useRef(false);
+  // Last save whose answer never arrived (e.g. the phone app was closed mid-save).
+  const unanswered = useRef<MapDoc | null>(null);
 
   const flush = useCallback(async () => {
     if (timer.current) {
@@ -190,18 +194,38 @@ function Editor({ map }: { map: MindMapFull }) {
     dirty.current = false;
     inFlight.current = true;
     setStatus("saving");
+    const snapshot = docRef.current;
     try {
       const res = await api<MindMapMeta>(`/api/mind-maps/${map.id}`, {
         method: "PATCH",
-        body: { data: docRef.current, base_version: version.current },
+        body: { data: snapshot, base_version: version.current },
       });
       version.current = res.version;
+      unanswered.current = null;
       inFlight.current = false;
       if (dirty.current) void flush();
       else setStatus("saved");
     } catch (e) {
       inFlight.current = false;
       dirty.current = true;
+      // Our own unanswered save may be what moved the version on; then nothing is in conflict.
+      if (e instanceof ApiRequestError && e.status === 409 && unanswered.current) {
+        const sent = unanswered.current;
+        unanswered.current = null;
+        inFlight.current = true;
+        const own = await versionOfOwnSave<MindMapFull>(`/api/mind-maps/${map.id}`, sent, (m) => m.data);
+        inFlight.current = false;
+        if (own !== null) {
+          version.current = own;
+          void flush();
+          return;
+        }
+      }
+      if (!(e instanceof ApiRequestError)) {
+        unanswered.current = snapshot;
+        // iPhone often fails the first request after waking up, so try again without a tap.
+        if (isIosApp()) timer.current = setTimeout(() => void flush(), 4000);
+      }
       if (e instanceof ApiRequestError && e.status === 409) {
         conflict.current = true;
         setStatus("conflict");
@@ -322,9 +346,13 @@ function Editor({ map }: { map: MindMapFull }) {
     const warn = (e: BeforeUnloadEvent) => {
       if (dirty.current || inFlight.current) e.preventDefault();
     };
+    // Phones never fire beforeunload when the app is swiped away: save on leaving, retry on coming back.
+    const onVisibility = () => void flush();
     window.addEventListener("beforeunload", warn);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       window.removeEventListener("beforeunload", warn);
+      document.removeEventListener("visibilitychange", onVisibility);
       void flush();
     };
   }, [flush]);
@@ -783,7 +811,9 @@ function Editor({ map }: { map: MindMapFull }) {
     const a = document.createElement("a");
     a.href = href;
     a.download = name;
+    document.body.appendChild(a);
     a.click();
+    a.remove();
   };
   const fileBase =
     (title.trim() || "mind-map").replace(/[^\w\- ]+/g, "").slice(0, 60) || "mind-map";
@@ -989,7 +1019,7 @@ function Editor({ map }: { map: MindMapFull }) {
   );
 
   return (
-    <div className="flex h-[calc(100dvh-3.5rem)] flex-col">
+    <div className="ios-fill flex h-[calc(100dvh-3.5rem)] flex-col">
       {/* toolbar */}
       <div className="flex flex-wrap items-center gap-1.5 border-b bg-background px-2 py-2 md:px-3">
         <Button asChild variant="ghost" size="icon" aria-label="Back to mind maps">

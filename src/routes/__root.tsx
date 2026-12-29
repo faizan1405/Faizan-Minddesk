@@ -15,6 +15,8 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "@/hooks/use-auth";
 import { Toaster } from "@/components/ui/sonner";
 import { APPEARANCE_BOOT_SCRIPT } from "@/lib/prefs-runtime";
+import { IosAppShell } from "@/components/app/IosAppShell";
+import { IOS_APP_BOOT_SCRIPT, IOS_STARTUP_IMAGES } from "@/lib/ios-app";
 
 function NotFoundComponent() {
   return (
@@ -85,6 +87,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:image", content: "/logo.png" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:image", content: "/logo.png" },
+      // iPhone Home Screen app. "default" keeps the clock and battery readable in light and dark themes.
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "MindDesk" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "default" },
+      { name: "format-detection", content: "telephone=no" },
     ],
     links: [
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
@@ -98,10 +106,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", type: "image/svg+xml", href: "/logo.svg" },
       { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32x32.png" },
       { rel: "icon", type: "image/png", sizes: "16x16", href: "/favicon-16x16.png" },
-      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+      { rel: "apple-touch-icon", href: "/ios/apple-touch-icon.png", sizes: "180x180" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      ...IOS_STARTUP_IMAGES,
     ],
     // Applies the cached theme before first paint (the server copy of Settings stays authoritative).
-    scripts: [{ children: APPEARANCE_BOOT_SCRIPT }],
+    scripts: [{ children: APPEARANCE_BOOT_SCRIPT }, { children: IOS_APP_BOOT_SCRIPT }],
   }),
   shellComponent: RootShell,
   component: RootComponent,
@@ -130,6 +140,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <Outlet />
+        <IosAppShell />
         <Toaster position="bottom-center" />
       </AuthProvider>
     </QueryClientProvider>

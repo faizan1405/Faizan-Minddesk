@@ -318,6 +318,15 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
 
     const handleVisibility = () => {
       setIsWindowBlurred(document.visibilityState === "hidden");
+      // Phones freeze timers in the background, so check the auto-lock the moment the app is back,
+      // before a first touch could count as activity.
+      if (
+        document.visibilityState === "visible" &&
+        Date.now() - lastActivityRef.current >= timeoutMinutes * 60_000
+      ) {
+        lockVault();
+        toast.info("Vault locked automatically due to inactivity.");
+      }
     };
     const handleBlur = () => setIsWindowBlurred(true);
     const handleFocus = () => setIsWindowBlurred(false);

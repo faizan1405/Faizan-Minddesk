@@ -1,0 +1,96 @@
+/*
+ * iPhone Home Screen app only. Every rule is scoped to html.ios-app (set by src/lib/ios-app.ts),
+ * so the website keeps its own look.
+ */
+html.ios-app {
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+  --ios-header: calc(3.5rem + var(--sat));
+  --ios-nav: calc(52px + 0.75rem + 1px + max(2px, var(--sab) - 10px));
+  background: var(--background);
+  overscroll-behavior-y: none;
+}
+html.ios-app body { touch-action: manipulation; }
+
+/* Controls behave like app controls: no text selection or link preview on a long press. */
+html.ios-app :is(button, [role="tab"], [role="menuitem"], [data-app-header], [data-mobile-nav]) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+html.ios-app :is(a, button, img) { -webkit-touch-callout: none; }
+
+/* Notch, Dynamic Island and home indicator */
+html.ios-app .min-h-screen { min-height: 100dvh; }
+html.ios-app [data-app-header] {
+  height: var(--ios-header);
+  padding-top: var(--sat);
+  padding-left: max(0.75rem, var(--sal));
+  padding-right: max(0.75rem, var(--sar));
+}
+html.ios-app .sticky.top-14 { top: var(--ios-header); }
+html.ios-app main { padding-right: var(--sar); }
+html.ios-app [data-fullscreen] {
+  max-height: none;
+  padding-top: calc(var(--sat) + 1rem);
+  padding-bottom: calc(var(--sab) + 1rem);
+}
+html.ios-app [data-fullscreen] > button:first-child { top: calc(var(--sat) + 0.75rem); }
+@media (min-width: 768px) {
+  html.ios-app .ios-fill { height: calc(100dvh - var(--ios-header)); }
+  html.ios-app [data-sidebar="sidebar"] { padding-top: var(--sat); padding-bottom: var(--sab); }
+}
+@media (max-width: 767px) {
+  html.ios-app main { padding-left: var(--sal); padding-bottom: var(--ios-nav); }
+  html.ios-app [data-mobile-nav] {
+    padding: 0 var(--sar) max(2px, calc(var(--sab) - 10px)) var(--sal);
+  }
+  /* Calendar and mind map fill the space between the top bar and the tabs, with no double scrolling. */
+  html.ios-app .ios-fill { height: calc(100dvh - var(--ios-header) - var(--ios-nav)); }
+  html.ios-app [data-sonner-toaster] { bottom: calc(var(--ios-nav) + 12px) !important; }
+  html.ios-app.ios-keyboard [data-sonner-toaster] { bottom: calc(var(--ios-kb, 0px) + 12px) !important; }
+
+  /* Note actions as icons, so Delete and the "Saved" status are not cut off. */
+  html.ios-app [data-note-actions] button { width: 2.75rem; height: 2.5rem; padding: 0; justify-content: center; }
+  html.ios-app [data-note-actions] button > span { display: none; }
+  html.ios-app [data-note-actions] svg { width: 1.125rem; height: 1.125rem; }
+  html.ios-app textarea[aria-label="Page title"] { font-size: 1.75rem; }
+
+  /* Pop-ups: rounded cards that stay clear of the notch, and move above the keyboard. */
+  html.ios-app [data-dialog]:not([data-fullscreen]) {
+    width: calc(100% - 1.5rem);
+    max-height: calc(100dvh - var(--sat) - var(--sab) - 1.5rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 1.25rem;
+  }
+  html.ios-app.ios-keyboard [data-dialog]:not([data-fullscreen]) {
+    top: calc(var(--ios-vt, 0px) + (var(--ios-vh, 100dvh) + var(--sat)) / 2);
+    max-height: calc(var(--ios-vh, 100dvh) - var(--sat) - 1rem);
+  }
+}
+
+/* Messages follow the MindDesk theme, not the phone's light/dark setting. */
+html.ios-app [data-sonner-toast] { background: var(--popover); color: var(--popover-foreground); border-color: var(--border); }
+
+/* Pull to refresh */
+.ios-pull-refresh {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 3.5rem);
+  left: 50%;
+  z-index: 19;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--popover);
+  color: var(--muted-foreground);
+  box-shadow: 0 4px 16px oklch(0 0 0 / 25%);
+  pointer-events: none;
+}
+.ios-pull-refresh:is([data-ready], [data-refreshing]) { color: var(--primary); }
+.ios-pull-refresh[data-refreshing] svg { animation: ios-spin 0.8s linear infinite; }
+@keyframes ios-spin { to { transform: rotate(360deg); } }

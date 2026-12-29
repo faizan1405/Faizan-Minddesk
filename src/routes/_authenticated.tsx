@@ -23,7 +23,8 @@ function AuthedLayout() {
     if (!loading && !error && !user) navigate({ to: "/auth", replace: true });
   }, [loading, error, user, navigate]);
 
-  if (error) {
+  // A failed background check (common when a phone wakes up) must not close an open page or lose its edits.
+  if (error && !user) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background px-4 text-center">
         <p className="font-medium">Can't reach the MindDesk server</p>
@@ -64,7 +65,7 @@ function Shell({ prefsKey }: { prefsKey: string }) {
       <div className="flex min-h-screen w-full bg-background">
         <AppSidebar />
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur">
+          <header data-app-header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur">
             <SidebarTrigger className="hidden h-9 w-9 md:inline-flex" />
             <div className="flex items-center gap-2 md:hidden">
               <Logo className="h-6 w-6" />
