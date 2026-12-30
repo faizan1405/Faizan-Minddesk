@@ -13,6 +13,7 @@ import {
 import { useAuth } from "@/hooks/use-auth";
 import { pageTitle, usePages } from "@/lib/pages";
 import { useMindMaps } from "@/lib/mindmaps";
+import { inProfile, useProfile } from "@/lib/profile";
 import { Logo } from "./Logo";
 
 const workspace = [
@@ -30,8 +31,9 @@ export function AppSidebar() {
   const { data: pages } = usePages();
   const { data: mindMaps } = useMindMaps();
 
-  const pinnedNotes = (pages || []).filter((p) => p.is_pinned && !p.project_id);
-  const pinnedMindMaps = (mindMaps || []).filter((m) => m.is_pinned);
+  const profile = useProfile();
+  const pinnedNotes = (pages || []).filter((p) => p.is_pinned && !p.project_id).filter(inProfile(profile));
+  const pinnedMindMaps = (mindMaps || []).filter((m) => m.is_pinned).filter(inProfile(profile));
   const totalPinned = pinnedNotes.length + pinnedMindMaps.length;
 
   const close = () => isMobile && setOpenMobile(false);
@@ -115,21 +117,18 @@ export function AppSidebar() {
 
       <SidebarFooter>
         <SidebarMenu>
+          {/* One row: who is signed in, and the way into Settings. */}
           <SidebarMenuItem>
-            <SidebarMenuButton asChild isActive={path === "/settings"} tooltip="Settings">
-              <Link to="/settings" onClick={close}><Settings /><span>Settings</span></Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton asChild isActive={path === "/profile"} tooltip="Profile" size="lg">
-              <Link to="/profile" onClick={close}>
+            <SidebarMenuButton asChild isActive={path === "/settings"} tooltip="Settings" size="lg">
+              <Link to="/settings" onClick={close} aria-label="Settings">
                 <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold uppercase">
                   {initialsOf(name)}
                 </div>
-                <span className="min-w-0">
+                <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">{name}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{user?.email}</span>
+                  <span className="block truncate text-xs text-muted-foreground">Settings</span>
                 </span>
+                <Settings className="ml-auto h-4 w-4 shrink-0 text-muted-foreground" />
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>

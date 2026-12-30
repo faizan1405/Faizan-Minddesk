@@ -1,14 +1,11 @@
 import { isIosApp } from "@/lib/ios-app";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { ChevronDown, Download, Loader2, Lock, LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { displayNameOf, initialsOf, meKey, useAuth, type AuthUser } from "@/hooks/use-auth";
@@ -111,14 +108,11 @@ export function AppearanceSection() {
 }
 
 // ---------------- Data ----------------
-type Counts = Record<"notes" | "mind_maps", number> & { preservation_mode?: boolean };
+type Counts = Record<"notes" | "mind_maps", number>;
 export function DataSection() {
   const { user } = useAuth();
-  const qc = useQueryClient();
   const counts = useQuery({ queryKey: ["data-summary"], queryFn: () => api<Counts>("/api/data/summary") });
   const [exporting, setExporting] = useState(false);
-  const [delOpen, setDelOpen] = useState(false);
-  const isPreservationActive = counts.data?.preservation_mode ?? true;
 
   async function exportData() {
     setExporting(true);
@@ -147,58 +141,7 @@ export function DataSection() {
         </Button>
         {user?.preview && <PreviewNote>Preview Mode: the backup contains only this session's temporary test data.</PreviewNote>}
       </Card>
-      <Card tone="danger" title="Delete workspace data" description="Permanently deletes your notes, mind maps and older hidden records. Your account, preferences and My Private Vault stay safe.">
-        <Button variant="destructive" className="h-11 rounded-xl" disabled={!!user?.preview || isPreservationActive} onClick={() => setDelOpen(true)}>
-          {isPreservationActive ? "Workspace deletion disabled" : "Delete workspace data…"}
-        </Button>
-        {isPreservationActive && (
-          <p className="text-xs font-medium text-amber-600 dark:text-amber-400">
-            Disabled: Data Preservation Mode is active to protect your records from permanent deletion.
-          </p>
-        )}
-        {user?.preview && <PreviewNote>Not available in Preview Mode.</PreviewNote>}
-      </Card>
-      <DeleteDataDialog open={delOpen} onOpenChange={setDelOpen} onDone={() => { qc.clear(); window.location.assign("/"); }} isPreservationActive={isPreservationActive} />
     </div>
-  );
-}
-
-function DeleteDataDialog({ open, onOpenChange, onDone, isPreservationActive = true }: { open: boolean; onOpenChange: (o: boolean) => void; onDone: () => void; isPreservationActive?: boolean }) {
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const del = useMutation({
-    mutationFn: () => api("/api/data/delete", { method: "POST", body: { password, confirm } }),
-    onSuccess: () => { toast.success("Workspace data was deleted"); onDone(); },
-    onError: (e) => setError(e instanceof Error ? e.message : "Couldn't delete"),
-  });
-  useEffect(() => { if (open) { setPassword(""); setConfirm(""); setError(null); } }, [open]);
-  return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent className="rounded-2xl">
-        <AlertDialogHeader>
-          <AlertDialogTitle>Delete workspace data?</AlertDialogTitle>
-          <AlertDialogDescription>This permanently deletes all your notes and mind maps, including hidden old records from removed sections (habits, tasks, plans, projects, calendar). Your account, sign-in, preferences, and My Private Vault (passwords and documents) remain safe. This cannot be undone. Export a backup first if you might need it.</AlertDialogDescription>
-        </AlertDialogHeader>
-        {isPreservationActive && (
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-600 dark:text-amber-400">
-            Data Preservation Mode is active. Permanent workspace deletion is disabled to prevent accidental data loss.
-          </div>
-        )}
-        <form id="del-form" className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (!isPreservationActive) del.mutate(); }}>
-          <Input type="password" autoComplete="current-password" placeholder="Your password" value={password}
-            onChange={(e) => setPassword(e.target.value)} aria-label="Password" className="h-11 rounded-xl" />
-          <Input placeholder='Type DELETE to confirm' value={confirm} onChange={(e) => setConfirm(e.target.value)} aria-label="Type DELETE to confirm" className="h-11 rounded-xl" />
-          {error && <p className="text-sm text-destructive">{error}</p>}
-        </form>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <Button type="submit" form="del-form" variant="destructive" disabled={isPreservationActive || !password || confirm !== "DELETE" || del.isPending}>
-            {isPreservationActive ? "Deletion disabled" : del.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Delete workspace data"}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   );
 }
 

@@ -5,6 +5,7 @@ import { DocSchema, newDoc } from "@/lib/mindmap-doc";
 import { emptyContent, parseContent } from "@/lib/page-content";
 import { summarizeBlocks } from "@/lib/note-text";
 import { DisplayName, SettingsPatch, parseSettings, type Settings } from "@/lib/settings-shared";
+import { pageProfile, type Profile } from "@/lib/profiles";
 
 type Res = { status: number; data: unknown };
 type Row = Record<string, unknown> & { id: string };
@@ -124,6 +125,13 @@ function activityDto(a: Row) {
       .filter((e) => e["activity_id"] === a.id)
       .map(({ activity_id: _a, ...e }) => e),
   };
+}
+
+/** Which profile a preview note is in (its own, or that of the note it sits inside). */
+function previewProfile(id: string): Profile {
+  const second = new Set(db.pages.filter((r) => r["profile2"]).map((r) => r.id));
+  const parentOf = new Map(db.pages.map((r) => [r.id, (r["parent_id"] as string | null) ?? null]));
+  return pageProfile(id, parentOf, second);
 }
 
 function handlePreviewRequest(
@@ -336,7 +344,7 @@ function handlePreviewRequest(
     PREVIEW_USER.display_name = r.data;
     return ok({ user: PREVIEW_USER });
   }
-  if (route === "POST /auth/password" || route === "POST /data/delete")
+  if (route === "POST /auth/password")
     return err(403, "Not available in Preview Mode — there is no real account here.");
   if (route === "GET /data/summary") {
     return ok({
@@ -387,6 +395,7 @@ function handlePreviewRequest(
         sortPos(db.pages).map((pg) => ({
           ...pg,
           ...summarizeBlocks(parseContent(JSON.stringify(db.pageContent.get(pg.id) ?? null)).blocks),
+          profile: previewProfile(pg.id),
         })),
       );
     case "POST /pages": {
@@ -407,9 +416,10 @@ function handlePreviewRequest(
         created_at: now(),
         updated_at: now(),
       };
-      db.pages.push(r);
+      const row = { ...r, profile2: !b["parent_id"] && b["profile"] === 2 };
+      db.pages.push(row);
       db.pageContent.set(r.id, b["content"] ?? emptyContent());
-      return ok(r, 201);
+      return ok({ ...row, profile: previewProfile(r.id) }, 201);
     }
     case "GET /pages/:x": {
       const r = find(db.pages, id);
@@ -431,11 +441,16 @@ function handlePreviewRequest(
       const patchData: Record<string, unknown> = {};
       if (b["title"] !== undefined) patchData["title"] = b["title"];
       if (b["is_pinned"] !== undefined) patchData["is_pinned"] = Boolean(b["is_pinned"]);
+      if (b["profile"] !== undefined && previewProfile(id) !== b["profile"]) {
+        patchData["parent_id"] = null;
+        patchData["profile2"] = b["profile"] === 2;
+      }
       if (b["parent_id"] !== undefined) {
         const to = b["parent_id"] as string | null;
         if (to && descendants(db.pages, id, "parent_id").includes(to))
           return err(400, "A note can't be moved inside itself");
         patchData["parent_id"] = to;
+        patchData["profile2"] = to === null && previewProfile(id) === 2;
       }
       return ok(touch(r, patchData));
     }
@@ -450,7 +465,7 @@ function handlePreviewRequest(
   // ---- mind maps (same validation and version checks as the server) ----
   if (p[1] === "mind-maps") {
     const mid = p[2] ?? "";
-    const meta = (m: Row) => ({ ...m });
+    const meta = (m: Row) => ({ ...m, profile: m["profile"] === 2 ? 2 : 1 });
     if (!mid && method === "GET")
       return ok(
         [...db.maps]
@@ -470,6 +485,7 @@ function handlePreviewRequest(
         title,
         node_count: parsed.data.nodes.length,
         is_pinned: false,
+        profile: b["profile"] === 2 ? 2 : 1,
         version: 1,
         created_at: now(),
         updated_at: now(),
@@ -503,6 +519,7 @@ function handlePreviewRequest(
         patchData["title"] = (b["title"] as string).trim();
       if (b["is_pinned"] !== undefined) patchData["is_pinned"] = Boolean(b["is_pinned"]);
       if (b["is_locked"] !== undefined) patchData["is_locked"] = Boolean(b["is_locked"]);
+      if (b["profile"] !== undefined) patchData["profile"] = b["profile"] === 2 ? 2 : 1;
       if (Object.keys(patchData).length > 0) touch(m, patchData);
       return ok(meta(m));
     }

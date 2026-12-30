@@ -7,6 +7,7 @@ import {
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { pageTitle, usePages } from "@/lib/pages";
 import { useMindMaps } from "@/lib/mindmaps";
+import { inProfile, useProfile } from "@/lib/profile";
 import { cn } from "@/lib/utils";
 
 export type NavGroup = "notes" | "mind-maps" | "vault" | "more";
@@ -53,8 +54,9 @@ export function MobileBottomNav() {
   const { data: pages } = usePages();
   const { data: mindMaps } = useMindMaps();
 
-  const pinnedNotes = (pages || []).filter((p) => p.is_pinned && !p.project_id);
-  const pinnedMindMaps = (mindMaps || []).filter((m) => m.is_pinned);
+  const profile = useProfile();
+  const pinnedNotes = (pages || []).filter((p) => p.is_pinned && !p.project_id).filter(inProfile(profile));
+  const pinnedMindMaps = (mindMaps || []).filter((m) => m.is_pinned).filter(inProfile(profile));
   const totalPinned = pinnedNotes.length + pinnedMindMaps.length;
 
   // Close the panel on any navigation (incl. Android/browser back).

@@ -2,12 +2,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/lib/api-client";
 import type { MapDoc } from "@/lib/mindmap-doc";
+import { getActiveProfile } from "@/lib/profile";
+import type { Profile } from "@/lib/profiles";
 
 export type MindMapMeta = {
   id: string;
   title: string;
   is_locked: boolean;
   is_pinned?: boolean | undefined;
+  profile?: Profile | undefined;
   node_count: number;
   version: number;
   created_at: string;
@@ -30,7 +33,8 @@ export function useMindMapActions() {
   const refresh = () => qc.invalidateQueries({ queryKey: mapsKey });
   return {
     create: useMutation({
-      mutationFn: (b: { title: string; data?: MapDoc }) => api<MindMapMeta>("/api/mind-maps", { method: "POST", body: b }),
+      mutationFn: (b: { title: string; data?: MapDoc }) =>
+        api<MindMapMeta>("/api/mind-maps", { method: "POST", body: { profile: getActiveProfile(), ...b } }),
       onSuccess: refresh, onError: fail("Couldn't create mind map"),
     }),
     rename: useMutation({
@@ -60,10 +64,19 @@ export function useMindMapActions() {
       },
       onError: fail("Couldn't update mind map pin"),
     }),
+    moveToProfile: useMutation({
+      mutationFn: ({ id, profile }: { id: string; profile: Profile }) =>
+        api<MindMapMeta>(`/api/mind-maps/${id}`, { method: "PATCH", body: { profile } }),
+      onSuccess: (_meta, { profile }) => { refresh(); toast.success(`Moved to Profile ${profile}`); },
+      onError: fail("Couldn't move mind map"),
+    }),
     duplicate: useMutation({
       mutationFn: async (id: string) => {
         const m = await api<MindMapFull>(`/api/mind-maps/${id}`);
-        return api<MindMapMeta>("/api/mind-maps", { method: "POST", body: { title: `${m.title} (copy)`.slice(0, 200), data: m.data } });
+        return api<MindMapMeta>("/api/mind-maps", {
+          method: "POST",
+          body: { title: `${m.title} (copy)`.slice(0, 200), data: m.data, profile: getActiveProfile() },
+        });
       },
       onSuccess: () => { refresh(); toast.success("Mind map duplicated"); }, onError: fail("Couldn't duplicate mind map"),
     }),

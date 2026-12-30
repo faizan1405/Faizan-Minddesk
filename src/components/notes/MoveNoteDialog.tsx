@@ -26,6 +26,7 @@ export function MoveNoteDialog({
     (p) =>
       p.id !== page.id &&
       p.id !== page.parent_id &&
+      (p.profile ?? 1) === (page.profile ?? 1) &&
       !ancestors(pages, p.id).some((a) => a.id === page.id),
   );
   const move = (parentId: string | null) => {

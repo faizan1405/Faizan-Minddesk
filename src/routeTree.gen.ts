@@ -34,7 +34,6 @@ import { Route as ApiAuthMeRouteImport } from './routes/api.auth.me'
 import { Route as ApiAuthPasswordRouteImport } from './routes/api.auth.password'
 import { Route as ApiAuthProfileRouteImport } from './routes/api.auth.profile'
 import { Route as ApiAuthSignupRouteImport } from './routes/api.auth.signup'
-import { Route as ApiDataDeleteRouteImport } from './routes/api.data.delete'
 import { Route as ApiDataExportRouteImport } from './routes/api.data.export'
 import { Route as ApiDataSummaryRouteImport } from './routes/api.data.summary'
 import { Route as ApiImagesIdRouteImport } from './routes/api.images.$id'
@@ -182,11 +181,6 @@ const ApiAuthSignupRoute = ApiAuthSignupRouteImport.update({
   path: '/api/auth/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiDataDeleteRoute = ApiDataDeleteRouteImport.update({
-  id: '/api/data/delete',
-  path: '/api/data/delete',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiDataExportRoute = ApiDataExportRouteImport.update({
   id: '/api/data/export',
   path: '/api/data/export',
@@ -308,7 +302,6 @@ export interface FileRoutesByFullPath {
   '/api/auth/password': typeof ApiAuthPasswordRoute
   '/api/auth/profile': typeof ApiAuthProfileRoute
   '/api/auth/signup': typeof ApiAuthSignupRoute
-  '/api/data/delete': typeof ApiDataDeleteRoute
   '/api/data/export': typeof ApiDataExportRoute
   '/api/data/summary': typeof ApiDataSummaryRoute
   '/api/images/$id': typeof ApiImagesIdRoute
@@ -352,7 +345,6 @@ export interface FileRoutesByTo {
   '/api/auth/password': typeof ApiAuthPasswordRoute
   '/api/auth/profile': typeof ApiAuthProfileRoute
   '/api/auth/signup': typeof ApiAuthSignupRoute
-  '/api/data/delete': typeof ApiDataDeleteRoute
   '/api/data/export': typeof ApiDataExportRoute
   '/api/data/summary': typeof ApiDataSummaryRoute
   '/api/images/$id': typeof ApiImagesIdRoute
@@ -400,7 +392,6 @@ export interface FileRoutesById {
   '/api/auth/password': typeof ApiAuthPasswordRoute
   '/api/auth/profile': typeof ApiAuthProfileRoute
   '/api/auth/signup': typeof ApiAuthSignupRoute
-  '/api/data/delete': typeof ApiDataDeleteRoute
   '/api/data/export': typeof ApiDataExportRoute
   '/api/data/summary': typeof ApiDataSummaryRoute
   '/api/images/$id': typeof ApiImagesIdRoute
@@ -448,7 +439,6 @@ export interface FileRouteTypes {
     | '/api/auth/password'
     | '/api/auth/profile'
     | '/api/auth/signup'
-    | '/api/data/delete'
     | '/api/data/export'
     | '/api/data/summary'
     | '/api/images/$id'
@@ -492,7 +482,6 @@ export interface FileRouteTypes {
     | '/api/auth/password'
     | '/api/auth/profile'
     | '/api/auth/signup'
-    | '/api/data/delete'
     | '/api/data/export'
     | '/api/data/summary'
     | '/api/images/$id'
@@ -539,7 +528,6 @@ export interface FileRouteTypes {
     | '/api/auth/password'
     | '/api/auth/profile'
     | '/api/auth/signup'
-    | '/api/data/delete'
     | '/api/data/export'
     | '/api/data/summary'
     | '/api/images/$id'
@@ -579,7 +567,6 @@ export interface RootRouteChildren {
   ApiAuthPasswordRoute: typeof ApiAuthPasswordRoute
   ApiAuthProfileRoute: typeof ApiAuthProfileRoute
   ApiAuthSignupRoute: typeof ApiAuthSignupRoute
-  ApiDataDeleteRoute: typeof ApiDataDeleteRoute
   ApiDataExportRoute: typeof ApiDataExportRoute
   ApiDataSummaryRoute: typeof ApiDataSummaryRoute
   ApiVaultDocumentsRoute: typeof ApiVaultDocumentsRouteWithChildren
@@ -763,13 +750,6 @@ declare module '@tanstack/react-router' {
       path: '/api/auth/signup'
       fullPath: '/api/auth/signup'
       preLoaderRoute: typeof ApiAuthSignupRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/data/delete': {
-      id: '/api/data/delete'
-      path: '/api/data/delete'
-      fullPath: '/api/data/delete'
-      preLoaderRoute: typeof ApiDataDeleteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/data/export': {
@@ -1059,7 +1039,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthPasswordRoute: ApiAuthPasswordRoute,
   ApiAuthProfileRoute: ApiAuthProfileRoute,
   ApiAuthSignupRoute: ApiAuthSignupRoute,
-  ApiDataDeleteRoute: ApiDataDeleteRoute,
   ApiDataExportRoute: ApiDataExportRoute,
   ApiDataSummaryRoute: ApiDataSummaryRoute,
   ApiVaultDocumentsRoute: ApiVaultDocumentsRouteWithChildren,

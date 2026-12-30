@@ -297,3 +297,141 @@ html[data-accent] { --sidebar-primary: var(--primary); --sidebar-primary-foregro
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- Note editor ---------- */
+.note-doc {
+  min-height: 55vh;
+  padding-bottom: 6rem;
+  outline: none;
+  font-size: 16px;
+  line-height: 1.75;
+  caret-color: var(--primary);
+  overflow-wrap: anywhere;
+}
+.note-doc .nl {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 1px 0;
+}
+.note-doc .nl-text {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 1.75em;
+}
+.note-doc .nl[data-indent="1"] { padding-left: 1.6rem; }
+.note-doc .nl[data-indent="2"] { padding-left: 3.2rem; }
+.note-doc .nl[data-indent="3"] { padding-left: 4.8rem; }
+.note-doc .nl[data-indent="4"] { padding-left: 6.4rem; }
+.note-doc .nl[data-kind="bullet"]::before {
+  content: "";
+  width: 0.4rem;
+  height: 0.4rem;
+  margin: 0.68em 0.45rem 0;
+  flex: none;
+  border-radius: 999px;
+  background: var(--primary);
+}
+.note-doc .nl[data-kind="number"]::before {
+  content: attr(data-label);
+  min-width: 1.3rem;
+  flex: none;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
+.note-doc .nl-check {
+  position: relative;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0.3em 0.1rem 0;
+  flex: none;
+  cursor: pointer;
+  border: 1.75px solid var(--muted-foreground);
+  border-radius: 0.35rem;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+/* A bigger target for thumbs than the box itself. */
+.note-doc .nl-check::after { content: ""; position: absolute; inset: -0.6rem; }
+.note-doc .nl-check[hidden] { display: none; }
+.note-doc .nl-check[aria-checked="true"] { border-color: var(--primary); background: var(--primary); }
+.note-doc .nl-check[aria-checked="true"]::before {
+  content: "";
+  position: absolute;
+  left: 0.3rem;
+  top: 0.1rem;
+  width: 0.3rem;
+  height: 0.6rem;
+  border: solid var(--primary-foreground);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.note-doc .nl[data-kind="check"][data-checked="true"] .nl-text {
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+}
+.note-doc .nl[data-kind="h1"] { margin-top: 0.9rem; font-size: 1.6rem; font-weight: 700; line-height: 1.35; }
+.note-doc .nl[data-kind="h2"] { margin-top: 0.7rem; font-size: 1.3rem; font-weight: 650; line-height: 1.4; }
+.note-doc .nl[data-kind="h3"] { margin-top: 0.5rem; font-size: 1.1rem; font-weight: 600; }
+.note-doc .nl[data-kind="callout"] {
+  margin: 0.25rem 0;
+  padding: 0.35rem 0.75rem;
+  border-left: 3px solid var(--primary);
+  background: color-mix(in oklab, var(--primary) 8%, transparent);
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+.note-doc .nl-text[data-hint]::before {
+  content: attr(data-hint);
+  position: absolute;
+  inset: 0 0 auto 0;
+  pointer-events: none;
+  color: color-mix(in oklab, var(--muted-foreground) 65%, transparent);
+  font-weight: 400;
+}
+.note-doc pre {
+  margin: 0.5rem 0;
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  border-radius: 0.6rem;
+  border: 1px solid var(--border);
+  background: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+.note-doc hr { margin: 1rem 0; border: 0; border-top: 1px solid var(--border); }
+.note-doc hr.ProseMirror-selectednode { border-top: 2px solid var(--primary); outline: none; }
+.note-doc .nl-image { margin: 0.75rem 0; }
+.note-doc .nl-image.ProseMirror-selectednode { outline: 2px solid var(--primary); border-radius: 0.75rem; }
+.note-doc .nl-image-img {
+  max-height: 500px;
+  max-width: 100%;
+  cursor: zoom-in;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+}
+.note-doc .nl-image-status {
+  padding: 1.5rem;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--muted-foreground);
+  border: 1px dashed var(--border);
+  border-radius: 0.75rem;
+  cursor: pointer;
+}
+.note-doc .nl-image-bar { display: flex; gap: 0.25rem; margin-top: 0.25rem; }
+.note-doc .nl-image-btn {
+  padding: 0.15rem 0.6rem;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  border-radius: 0.4rem;
+}
+.note-doc .nl-image-btn:hover { background: var(--accent); color: var(--foreground); }
+.note-doc .nl-image-caption {
+  width: 100%;
+  background: transparent;
+  font-size: 0.8rem;
+  color: var(--muted-foreground);
+  outline: none;
+}
+.note-doc [hidden] { display: none; }

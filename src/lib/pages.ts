@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/lib/api-client";
 import type { PageContent } from "@/lib/page-content";
+import { getActiveProfile } from "@/lib/profile";
+import type { Profile } from "@/lib/profiles";
 
 export type PageMeta = {
   id: string;
@@ -10,6 +12,7 @@ export type PageMeta = {
   title: string;
   position: number;
   is_pinned?: boolean | undefined;
+  profile?: Profile | undefined;
   version: number;
   created_at: string;
   updated_at: string;
@@ -17,6 +20,7 @@ export type PageMeta = {
   preview?: string | undefined;
   check_done?: number | undefined;
   check_total?: number | undefined;
+  is_empty?: boolean | undefined;
 };
 export type PageFull = PageMeta & { content: PageContent };
 
@@ -49,7 +53,8 @@ export function usePageActions() {
       project_id?: string | null;
       title?: string;
       content?: PageContent;
-    }) => api<PageMeta>("/api/pages", { method: "POST", body: input }),
+      profile?: Profile;
+    }) => api<PageMeta>("/api/pages", { method: "POST", body: { profile: getActiveProfile(), ...input } }),
     onSuccess: (page) => {
       qc.setQueryData<PageMeta[]>(pagesKey, (old) => (old ? [...old, page] : old));
       refreshPages();
@@ -96,7 +101,18 @@ export function usePageActions() {
     onError: fail("Couldn't move note"),
   });
 
+  const moveToProfile = useMutation({
+    mutationFn: ({ id, profile }: { id: string; profile: Profile }) =>
+      api<PageMeta>(`/api/pages/${id}`, { method: "PATCH", body: { profile } }),
+    onSuccess: (_page, { profile }) => {
+      refreshPages();
+      toast.success(`Moved to Profile ${profile}`);
+    },
+    onError: fail("Couldn't move note"),
+  });
+
   return {
+    moveToProfile,
     movePage,
     createPage,
     renamePage,

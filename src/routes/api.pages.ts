@@ -5,6 +5,7 @@ const Create = z.object({
   title: z.string().max(300).optional(),
   parent_id: z.string().uuid().nullable().optional(),
   project_id: z.string().uuid().nullable().optional(),
+  profile: z.union([z.literal(1), z.literal(2)]).optional(),
 });
 
 export const Route = createFileRoute("/api/pages")({
@@ -19,7 +20,11 @@ export const Route = createFileRoute("/api/pages")({
             where: { userId: user.id, deletedAt: null }, select: { ...api.pageMetaSelect, content: true },
             orderBy: [{ position: "asc" }, { createdAt: "asc" }],
           });
-          return api.json(rows.map(api.pageMetaDto));
+          const { loadProfiles } = await import("@/lib/server/profiles.server");
+          const { pageProfile } = await import("@/lib/profiles");
+          const second = new Set((await loadProfiles(user.id)).pages);
+          const parentOf = new Map(rows.map((r) => [r.id, r.parentId]));
+          return api.json(rows.map((r) => ({ ...api.pageMetaDto(r), profile: pageProfile(r.id, parentOf, second) })));
         });
       },
       POST: async ({ request }) => {
@@ -50,7 +55,12 @@ export const Route = createFileRoute("/api/pages")({
               content: JSON.stringify(b.content ?? emptyContent()), position: Date.now(),
             },
           });
-          return api.json(api.pageMetaDto(page), { status: 201 });
+          const { currentPageProfile, updateProfiles } = await import("@/lib/server/profiles.server");
+          // A sub-note goes where its parent is; a new top-level note where the user is working.
+          if (!b.parent_id && b.profile === 2)
+            await updateProfiles(user.id, (s) => ({ ...s, pages: [...s.pages, page.id] }));
+          const profile = b.parent_id ? await currentPageProfile(user.id, page.id) : (b.profile ?? 1);
+          return api.json({ ...api.pageMetaDto(page), profile }, { status: 201 });
         });
       },
     },

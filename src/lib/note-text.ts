@@ -4,7 +4,11 @@ import { newBlockId, type Block } from "@/lib/page-content";
 export const MAX_INDENT = 4;
 export const isListType = (t: Block["type"]) => t === "bullet" || t === "number" || t === "check";
 
-export type NoteSummary = { preview: string; check_done: number; check_total: number };
+export type NoteSummary = { preview: string; check_done: number; check_total: number; is_empty: boolean };
+
+/** Nothing written and no picture or divider: an untouched note. */
+export const isEmptyContent = (blocks: Block[]) =>
+  blocks.every((b) => (b.type === "image" ? !b.url : b.type !== "divider" && !b.text.trim()));
 const PREVIEW_CHARS = 4000;
 
 /** What the notes list shows and searches: the note's text and checklist progress. */
@@ -24,6 +28,7 @@ export function summarizeBlocks(blocks: Block[]): NoteSummary {
     preview: parts.join(" · ").slice(0, PREVIEW_CHARS),
     check_done: done,
     check_total: total,
+    is_empty: isEmptyContent(blocks),
   };
 }
 

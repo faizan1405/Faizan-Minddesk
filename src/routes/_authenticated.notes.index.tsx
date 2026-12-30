@@ -1,20 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { NotesList } from "@/components/notes/NotesMobile";
-import { useCreatePageNav } from "@/components/notes/PageWorkspace";
-import { usePages } from "@/lib/pages";
+import { NotebookPen } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/notes/")({
   component: NotesHome,
 });
 
+/** Computers only (phones show the list here): nothing is open yet. */
 function NotesHome() {
-  const { create, pending } = useCreatePageNav({ kind: "notes" });
-  const { data = [] } = usePages();
   return (
-    <NotesList
-      pages={data.filter((p) => p.project_id === null)}
-      pending={pending}
-      onCreate={(kind) => create(null, kind)}
-    />
+    <div className="flex h-[60vh] flex-col items-center justify-center gap-2 text-center text-muted-foreground">
+      <NotebookPen className="h-6 w-6" aria-hidden />
+      <p className="text-sm">Pick a note on the left, or make a new one.</p>
+    </div>
   );
 }

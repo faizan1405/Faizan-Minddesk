@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, Check, FileDown, Loader2, Network, Pin, Trash2 } from "lucide-react";
+import { AlertCircle, ArrowLeft, Check, ChevronRight, FileText, Loader2, Pin } from "lucide-react";
 import { toast } from "sonner";
 import { api, ApiRequestError } from "@/lib/api-client";
 import {
-  descendantCount,
+  ancestors,
   pageTitle,
   pagesKey,
   setPageTitleInCache,
@@ -16,14 +16,11 @@ import {
   type PageMeta,
 } from "@/lib/pages";
 import type { Block } from "@/lib/page-content";
-import type { MindMapMeta } from "@/lib/mindmaps";
-import { pageContentToMindMap } from "@/lib/mindmap-bridge";
-import { exportNoteToPdf } from "@/lib/pdf-export-notes";
-import { summarizeBlocks } from "@/lib/note-text";
-import { NotesHistoryManager } from "@/lib/notes-history";
-import { BlockEditor, type FocusTarget } from "./BlockEditor";
+import { isEmptyContent, summarizeBlocks } from "@/lib/note-text";
+import { hasNotesInside, isBlankTitle, removeIfStillEmpty } from "@/lib/empty-notes";
+import { NoteEditor } from "./NoteEditor";
+import { NoteMenu } from "./NoteMenu";
 import { ErrorState, LoadingState } from "@/components/app/PageStates";
-import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { isIosApp } from "@/lib/ios-app";
@@ -95,37 +92,21 @@ function LoadedEditor({
   isReloading?: boolean;
 }) {
   const qc = useQueryClient();
-  const { togglePinPage, deletePage } = usePageActions();
+  const { togglePinPage } = usePageActions();
   const pagesQ = usePages();
-  const pages = pagesQ.data ?? [];
-  const descCount = descendantCount(pages, page.id);
-  const [deleting, setDeleting] = useState(false);
+  const pages = (pagesQ.data ?? []).filter((p) => p.project_id === null);
+  const meta: PageMeta = pages.find((p) => p.id === page.id) ?? page;
 
   const [isPinned, setIsPinned] = useState(Boolean(page.is_pinned));
   useEffect(() => {
-    setIsPinned(Boolean(page.is_pinned));
-  }, [page.is_pinned]);
+    setIsPinned(Boolean(meta.is_pinned));
+  }, [meta.is_pinned]);
 
   const [title, setTitle] = useState(page.title);
   const [blocks, setBlocks] = useState<Block[]>(page.content.blocks);
   const [status, setStatus] = useState<Status>("saved");
   const [focusFirst, setFocusFirst] = useState(0);
-
-  // Undo / Redo history manager (minimum 100 steps, default 150)
-  const historyRef = useRef<NotesHistoryManager>(
-    new NotesHistoryManager({ title: page.title, blocks: page.content.blocks }),
-  );
-  const [canUndo, setCanUndo] = useState(false);
-  const [canRedo, setCanRedo] = useState(false);
-  const [pendingFocusExternal, setPendingFocusExternal] = useState<FocusTarget | null>(null);
-
-  const titleRef = useRef<HTMLTextAreaElement | null>(null);
-  const editorContainerRef = useRef<HTMLDivElement>(null);
-
-  const syncHistoryState = useCallback(() => {
-    setCanUndo(historyRef.current.canUndo());
-    setCanRedo(historyRef.current.canRedo());
-  }, []);
+  const deleted = useRef(false);
 
   // Latest state lives in refs so the save loop always sends the newest edit,
   // and only one request is in flight at a time (no out-of-order overwrites).
@@ -210,146 +191,19 @@ function LoadedEditor({
     timer.current = setTimeout(() => void flush(), DEBOUNCE_MS);
   }, [flush]);
 
-  function edit(
-    next: { title?: string; blocks?: Block[] | ((prev: Block[]) => Block[]) },
-    isTyping = false,
-    cursor?: FocusTarget,
-  ) {
-    const nextTitle = next.title !== undefined ? next.title : latest.current.title;
-    const nextBlocks =
-      typeof next.blocks === "function"
-        ? next.blocks(latest.current.blocks)
-        : next.blocks !== undefined
-          ? next.blocks
-          : latest.current.blocks;
-    const nextDoc = { title: nextTitle, blocks: nextBlocks };
-
-    latest.current = nextDoc;
+  function edit(next: { title?: string; blocks?: Block[] }) {
+    latest.current = { ...latest.current, ...next };
     if (next.title !== undefined) {
       setTitle(next.title);
       setPageTitleInCache(qc, page.id, next.title);
     }
-    if (next.blocks !== undefined) {
-      setBlocks(nextBlocks);
-    }
-
-    const typingKey = isTyping
-      ? cursor?.isTitle
-        ? "typing:title"
-        : cursor?.id
-          ? `typing:${cursor.id}`
-          : "typing"
-      : undefined;
-
-    historyRef.current.commit(nextDoc, {
-      key: typingKey,
-      cursor: cursor ?? undefined,
-    });
-    syncHistoryState();
-
+    if (next.blocks !== undefined) setBlocks(next.blocks);
     dirty.current = true;
     if (!blocked.current) {
       setStatus("dirty");
       schedule();
     }
   }
-
-  const getActiveCursor = useCallback((): FocusTarget | null => {
-    if (document.activeElement === titleRef.current && titleRef.current) {
-      return {
-        isTitle: true,
-        pos: titleRef.current.selectionStart,
-        endPos: titleRef.current.selectionEnd,
-      };
-    }
-    return null;
-  }, []);
-
-  const handleUndo = useCallback(() => {
-    const activeCur = getActiveCursor();
-    if (activeCur) {
-      historyRef.current.setCursor(activeCur);
-    }
-    const res = historyRef.current.undo();
-    if (!res) return;
-
-    const { doc, cursor } = res;
-    latest.current = doc;
-    setTitle(doc.title);
-    setBlocks(doc.blocks);
-    setPageTitleInCache(qc, page.id, doc.title);
-
-    dirty.current = true;
-    if (!blocked.current) {
-      setStatus("dirty");
-      schedule();
-    }
-    syncHistoryState();
-
-    if (cursor) {
-      if (cursor.isTitle && titleRef.current) {
-        titleRef.current.focus();
-        titleRef.current.setSelectionRange(cursor.pos, cursor.endPos ?? cursor.pos);
-      } else if (cursor.id) {
-        setPendingFocusExternal({ id: cursor.id, pos: cursor.pos, endPos: cursor.endPos });
-      }
-    }
-  }, [getActiveCursor, page.id, qc, schedule, syncHistoryState]);
-
-  const handleRedo = useCallback(() => {
-    const res = historyRef.current.redo();
-    if (!res) return;
-
-    const { doc, cursor } = res;
-    latest.current = doc;
-    setTitle(doc.title);
-    setBlocks(doc.blocks);
-    setPageTitleInCache(qc, page.id, doc.title);
-
-    dirty.current = true;
-    if (!blocked.current) {
-      setStatus("dirty");
-      schedule();
-    }
-    syncHistoryState();
-
-    if (cursor) {
-      if (cursor.isTitle && titleRef.current) {
-        titleRef.current.focus();
-        titleRef.current.setSelectionRange(cursor.pos, cursor.endPos ?? cursor.pos);
-      } else if (cursor.id) {
-        setPendingFocusExternal({ id: cursor.id, pos: cursor.pos, endPos: cursor.endPos });
-      }
-    }
-  }, [page.id, qc, schedule, syncHistoryState]);
-
-  // Keyboard shortcut listener scoped to the editor container
-  useEffect(() => {
-    const onKeyDown = (e: globalThis.KeyboardEvent) => {
-      const active = document.activeElement;
-      if (!editorContainerRef.current?.contains(active)) return;
-
-      const mod = e.ctrlKey || e.metaKey;
-      if (!mod || e.altKey) return;
-
-      if (e.key.toLowerCase() === "z") {
-        e.preventDefault();
-        e.stopPropagation();
-        if (e.shiftKey) {
-          handleRedo();
-        } else {
-          handleUndo();
-        }
-      } else if (e.key.toLowerCase() === "y" && !e.shiftKey) {
-        e.preventDefault();
-        e.stopPropagation();
-        handleRedo();
-      }
-    };
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleUndo, handleRedo]);
 
   // Save pending changes when leaving the page or the tab.
   useEffect(() => {
@@ -372,161 +226,94 @@ function LoadedEditor({
     };
   }, [flush]);
 
+  // Leaving a note that was never filled in removes it (it goes to the Recycle Bin).
+  const alive = useRef(false);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      setTimeout(() => {
+        const list = qc.getQueryData<PageMeta[]>(pagesKey) ?? [];
+        const self = list.find((p) => p.id === page.id);
+        const stillOpen = window.location.pathname.endsWith(`/${page.id}`);
+        if (alive.current || stillOpen || deleted.current || blocked.current || !self || self.is_pinned) return;
+        const now = latest.current;
+        if (!isBlankTitle(now.title) || !isEmptyContent(now.blocks) || hasNotesInside(list, page.id)) return;
+        void removeIfStillEmpty(page.id).then((gone) => {
+          if (gone) void qc.invalidateQueries({ queryKey: pagesKey });
+        });
+      }, 0);
+    };
+  }, [page.id, qc]);
+
   const navigate = useNavigate();
-  const [isExporting, setIsExporting] = useState(false);
-  const [isVisualizing, setIsVisualizing] = useState(false);
-
-  const handleVisualizeMindMap = useCallback(async () => {
-    if (isVisualizing) return;
-    setIsVisualizing(true);
-    const toastId = toast.loading("Converting note to Mind Map...");
-    try {
-      if (dirty.current || inFlight.current) {
-        await flush();
-      }
-      const { doc } = pageContentToMindMap(latest.current.title, {
-        blocks: latest.current.blocks,
-      });
-      const mapRes = await api<MindMapMeta>("/api/mind-maps", {
-        method: "POST",
-        body: {
-          title: latest.current.title.trim() || "Untitled Note",
-          data: doc,
-        },
-      });
-      toast.success("Note visualized as Mind Map", { id: toastId });
-      navigate({ to: "/mind-maps/$mapId", params: { mapId: mapRes.id } });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Conversion failed";
-      toast.error(`Visualization failed: ${msg}`, { id: toastId });
-    } finally {
-      setIsVisualizing(false);
-    }
-  }, [flush, isVisualizing, navigate]);
-
-  const handleExportPdf = useCallback(async () => {
-    if (isExporting) return;
-    setIsExporting(true);
-    const toastId = toast.loading("Exporting note to PDF...");
-    try {
-      await exportNoteToPdf({
-        title: latest.current.title,
-        blocks: latest.current.blocks,
-      });
-      toast.success("Note PDF downloaded successfully", { id: toastId });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to generate PDF";
-      toast.error(`Export failed: ${msg}`, { id: toastId });
-    } finally {
-      setIsExporting(false);
-    }
-  }, [isExporting]);
-
-  const handleDelete = useCallback(() => {
-    deletePage.mutate(page.id, {
-      onSuccess: () => {
-        if (page.parent_id) navigate({ to: "/notes/$pageId", params: { pageId: page.parent_id } });
-        else navigate({ to: "/notes" });
-      },
-    });
-  }, [deletePage, navigate, page.id, page.parent_id]);
+  const trail = ancestors(pages, page.id);
+  const parent = trail[trail.length - 1];
+  const inside = pages.filter((p) => p.parent_id === page.id).sort((a, b) => a.position - b.position);
+  const leave = () => {
+    deleted.current = true;
+    if (parent) void navigate({ to: "/notes/$pageId", params: { pageId: parent.id } });
+    else void navigate({ to: "/notes" });
+  };
+  const currentDoc = async () => {
+    if (dirty.current) await flush();
+    return latest.current;
+  };
 
   return (
-    <div
-      ref={editorContainerRef}
-      className="mx-auto w-full max-w-[720px] px-5 pb-32 pt-6 lg:px-10 lg:pt-10"
-    >
-      <div className="mb-3 flex min-h-8 flex-wrap items-center justify-between gap-2">
-        <div data-note-actions className="flex flex-wrap items-center gap-2">
-          {/* Pin / Unpin button in opened note header */}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              const nextPinned = !isPinned;
-              setIsPinned(nextPinned);
-              togglePinPage.mutate(
-                { id: page.id, pinned: nextPinned },
-                {
-                  onError: () => {
-                    setIsPinned(!nextPinned);
-                  },
-                },
-              );
-            }}
-            className={cn(
-              "hidden h-8 gap-1.5 rounded-lg border-border/70 bg-background/50 px-2.5 text-xs font-medium shadow-none transition-all hover:bg-accent active:scale-95 md:inline-flex",
-              isPinned
-                ? "border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400"
-                : "text-muted-foreground",
-            )}
-            title={isPinned ? "Unpin note" : "Pin note"}
-            aria-label={isPinned ? "Unpin note" : "Pin note"}
-          >
-            <Pin
-              className={cn(
-                "h-3.5 w-3.5",
-                isPinned ? "rotate-45 fill-amber-500/30 text-amber-500" : "text-muted-foreground",
-              )}
-            />
-            <span className="md:sr-only xl:not-sr-only">{isPinned ? "Pinned" : "Pin"}</span>
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleVisualizeMindMap}
-            disabled={isVisualizing}
-            className="h-8 gap-1.5 rounded-lg border-border/70 bg-background/50 px-2.5 text-xs font-medium text-muted-foreground shadow-none transition-all hover:bg-accent hover:text-foreground active:scale-95"
-            title="Visualize note as Mind Map"
-            aria-label="Visualize as Mind Map"
-          >
-            {isVisualizing ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-            ) : (
-              <Network className="h-3.5 w-3.5 text-primary" />
-            )}
-            <span className="md:sr-only xl:not-sr-only">Visualize as Mind Map</span>
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleExportPdf}
-            disabled={isExporting}
-            className="hidden md:inline-flex h-8 gap-1.5 rounded-lg border-border/70 bg-background/50 px-2.5 text-xs font-medium text-muted-foreground shadow-none transition-all hover:bg-accent hover:text-foreground active:scale-95"
-            title="Export note as PDF"
-            aria-label="Export as PDF"
-          >
-            {isExporting ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-            ) : (
-              <FileDown className="h-3.5 w-3.5 text-primary" />
-            )}
-            <span className="md:sr-only xl:not-sr-only">Export as PDF</span>
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setDeleting(true)}
-            disabled={Boolean(deletePage?.isPending)}
-            className="hidden md:inline-flex h-8 gap-1.5 rounded-lg border-border/70 bg-background/50 px-2.5 text-xs font-medium text-destructive hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive active:scale-95"
-            title="Delete note"
-            aria-label="Delete note"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            <span className="md:sr-only xl:not-sr-only">Delete</span>
-          </Button>
-        </div>
+    <div className="mx-auto w-full max-w-[720px] px-4 pb-24 pt-3 md:px-8">
+      <div data-note-actions className="mb-2 flex min-h-10 items-center gap-1">
+        <Button
+          variant="ghost"
+          className="-ml-2 h-9 shrink-0 gap-1 px-2 md:hidden"
+          aria-label={parent ? `Back to ${pageTitle(parent)}` : "Back to Notes"}
+          onClick={() =>
+            parent ? navigate({ to: "/notes/$pageId", params: { pageId: parent.id } }) : navigate({ to: "/notes" })
+          }
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span className="max-w-[9rem] truncate text-sm">{parent ? pageTitle(parent) : "Notes"}</span>
+        </Button>
+        <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-1 overflow-hidden text-sm text-muted-foreground md:flex">
+          {trail.map((a) => (
+            <span key={a.id} className="flex min-w-0 items-center gap-1">
+              <Link to="/notes/$pageId" params={{ pageId: a.id }} className="max-w-36 truncate hover:text-foreground">
+                {pageTitle(a)}
+              </Link>
+              <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+            </span>
+          ))}
+        </nav>
+        <span className="flex-1" />
         <SaveStatus
           status={status}
           onRetry={() => {
             setStatus("dirty");
             void flush();
           }}
+        />
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className={cn("h-9 w-9 shrink-0", isPinned ? "text-amber-500 hover:text-amber-500" : "text-muted-foreground")}
+          title={isPinned ? "Unpin note" : "Pin note"}
+          aria-label={isPinned ? "Unpin note" : "Pin note"}
+          onClick={() => {
+            const next = !isPinned;
+            setIsPinned(next);
+            togglePinPage.mutate({ id: page.id, pinned: next }, { onError: () => setIsPinned(!next) });
+          }}
+        >
+          <Pin className={cn("h-4 w-4", isPinned && "rotate-45 fill-amber-500/30")} />
+        </Button>
+        <NoteMenu
+          page={{ ...meta, title, is_pinned: isPinned }}
+          pages={pages}
+          isOpen
+          getDoc={currentDoc}
+          onDeleted={leave}
+          onMovedProfile={() => navigate({ to: "/notes" })}
         />
       </div>
       {status === "conflict" && (
@@ -549,7 +336,6 @@ function LoadedEditor({
       )}
       <textarea
         ref={(el) => {
-          titleRef.current = el;
           if (el) {
             el.style.height = "0px";
             el.style.height = `${el.scrollHeight}px`;
@@ -560,47 +346,37 @@ function LoadedEditor({
         maxLength={300}
         placeholder="Untitled"
         aria-label="Page title"
-        onChange={(e) => {
-          const val = e.target.value.replace(/\n/g, "");
-          const cursor: FocusTarget = {
-            isTitle: true,
-            pos: e.target.selectionStart,
-            endPos: e.target.selectionEnd,
-          };
-          edit({ title: val }, true, cursor);
-        }}
+        onChange={(e) => edit({ title: e.target.value.replace(/\n/g, "") })}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
             setFocusFirst((n) => n + 1);
           }
         }}
-        className="mb-3 block w-full resize-none overflow-hidden bg-transparent text-3xl font-semibold leading-tight tracking-tight outline-none placeholder:text-muted-foreground/50 lg:text-4xl"
+        className="mb-2 block w-full resize-none overflow-hidden bg-transparent text-2xl font-semibold leading-tight tracking-tight outline-none placeholder:text-muted-foreground/50 md:text-3xl"
       />
       <ChecklistProgress blocks={blocks} />
-      <BlockEditor
-        blocks={blocks}
-        onChange={(b, isTyping, cursor) => edit({ blocks: b }, isTyping, cursor ?? undefined)}
-        focusFirstSignal={focusFirst}
-        canUndo={canUndo}
-        canRedo={canRedo}
-        onUndo={handleUndo}
-        onRedo={handleRedo}
-        pendingFocusExternal={pendingFocusExternal}
+      <NoteEditor
+        initialBlocks={page.content.blocks}
+        onChange={(next) => edit({ blocks: next })}
+        focusSignal={focusFirst}
       />
-      <ConfirmDialog
-        open={deleting}
-        onOpenChange={setDeleting}
-        title={`Delete "${pageTitle(page)}"?`}
-        description={
-          descCount > 0
-            ? `This note and its ${descCount} subpage${descCount === 1 ? "" : "s"} will be moved to the Recycle Bin. You can restore them within 30 days.`
-            : "This note will be moved to the Recycle Bin. You can restore it within 30 days."
-        }
-        confirmLabel="Move to Recycle Bin"
-        onConfirm={handleDelete}
-        confirmDisabled={Boolean(deletePage?.isPending)}
-      />
+      {inside.length > 0 && (
+        <section aria-label="Inside this note" className="mt-4 border-t pt-3">
+          <h2 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Inside this note</h2>
+          <ul>
+            {inside.map((p) => (
+              <li key={p.id}>
+                <Link to="/notes/$pageId" params={{ pageId: p.id }}
+                  className="flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm hover:bg-accent">
+                  <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <span className="truncate">{pageTitle(p)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

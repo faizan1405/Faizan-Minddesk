@@ -26,12 +26,24 @@ export const Route = createFileRoute("/api/pages/$id")({
           is_pinned: z.boolean().optional(),
           // Move under another note (null = top level).
           parent_id: z.string().uuid().nullable().optional(),
+          // Move to the other profile (a sub-note leaves its parent).
+          profile: z.union([z.literal(1), z.literal(2)]).optional(),
         });
         return api.handle(async () => {
           const user = await api.requireUser(request);
           const b = Patch.parse(await api.readJson(request));
           const prisma = api.db();
           const where = { id: params.id, userId: user.id, deletedAt: null };
+          const profiles = await import("@/lib/server/profiles.server");
+          const { toggleId } = await import("@/lib/profiles");
+          if (b.profile !== undefined) {
+            const page = await prisma.page.findFirst({ where, select: { parentId: true } });
+            if (!page) throw new api.ApiError(404, "Page not found");
+            if ((await profiles.currentPageProfile(user.id, params.id)) !== b.profile) {
+              if (page.parentId) await prisma.page.updateMany({ where, data: { parentId: null } });
+              await profiles.updateProfiles(user.id, (s) => ({ ...s, pages: toggleId(s.pages, params.id, b.profile === 2) }));
+            }
+          }
           if (b.parent_id !== undefined) {
             const page = await prisma.page.findFirst({ where, select: { projectId: true } });
             if (!page) throw new api.ApiError(404, "Page not found");
@@ -48,7 +60,10 @@ export const Route = createFileRoute("/api/pages/$id")({
               if (!parent || parent.projectId !== page.projectId) throw new api.ApiError(404, "Parent page not found");
               at = parent.parentId;
             }
+            // Inside another note it follows that note; back at the top level it stays in its profile.
+            const stays = b.parent_id === null ? await profiles.currentPageProfile(user.id, params.id) : 1;
             await prisma.page.updateMany({ where, data: { parentId: b.parent_id } });
+            await profiles.updateProfiles(user.id, (s) => ({ ...s, pages: toggleId(s.pages, params.id, stays === 2) }));
           }
           if (b.content) {
             if (b.base_version === undefined) throw new api.ApiError(400, "base_version is required with content");

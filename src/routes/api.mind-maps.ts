@@ -11,14 +11,20 @@ export const Route = createFileRoute("/api/mind-maps")({
           const rows = await api.db().mindMap.findMany({
             where: { userId: user.id, deletedAt: null }, select: api.mindMapMetaSelect, orderBy: { updatedAt: "desc" },
           });
-          return api.json(rows.map(api.mindMapMetaDto));
+          const { loadProfiles } = await import("@/lib/server/profiles.server");
+          const second = new Set((await loadProfiles(user.id)).maps);
+          return api.json(rows.map((r) => ({ ...api.mindMapMetaDto(r), profile: second.has(r.id) ? 2 : 1 })));
         });
       },
       // Create an empty map (one central topic) or, with `data`, an imported/duplicated map.
       POST: async ({ request }) => {
         const api = await import("@/lib/server/api.server");
         const { DocSchema, newDoc } = await import("@/lib/mindmap-doc");
-        const Create = z.object({ title: z.string().trim().min(1).max(200), data: DocSchema.optional() });
+        const Create = z.object({
+          title: z.string().trim().min(1).max(200),
+          data: DocSchema.optional(),
+          profile: z.union([z.literal(1), z.literal(2)]).optional(),
+        });
         return api.handle(async () => {
           const user = await api.requireUser(request);
           const b = Create.parse(await api.readJson(request));
@@ -27,7 +33,11 @@ export const Route = createFileRoute("/api/mind-maps")({
             data: { userId: user.id, title: b.title, data: JSON.stringify(doc), nodeCount: doc.nodes.length, isLocked: false },
             select: api.mindMapMetaSelect,
           });
-          return api.json(api.mindMapMetaDto(m), { status: 201 });
+          if (b.profile === 2) {
+            const { updateProfiles } = await import("@/lib/server/profiles.server");
+            await updateProfiles(user.id, (s) => ({ ...s, maps: [...s.maps, m.id] }));
+          }
+          return api.json({ ...api.mindMapMetaDto(m), profile: b.profile ?? 1 }, { status: 201 });
         });
       },
     },

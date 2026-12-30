@@ -16,12 +16,16 @@ import { TextPromptDialog } from "@/components/app/TextPromptDialog";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { LoadingState } from "@/components/app/PageStates";
 import { useMindMapActions, useMindMaps, type MindMapMeta } from "@/lib/mindmaps";
+import { ProfileSwitcher } from "@/components/app/ProfileSwitcher";
+import { inProfile, useProfile } from "@/lib/profile";
 import { parseMindMapJson } from "@/lib/mindmap-doc";
 
 export const Route = createFileRoute("/_authenticated/mind-maps/")({ component: MindMapsHome });
 
 function MindMapsHome() {
   const maps = useMindMaps();
+  const profile = useProfile();
+  const all = useMemo(() => (maps.data ?? []).filter(inProfile(profile)), [maps.data, profile]);
   const { create } = useMindMapActions();
   const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
@@ -31,14 +35,14 @@ function MindMapsHome() {
 
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
-    const list = (maps.data ?? []).filter((m) => !s || m.title.toLowerCase().includes(s));
+    const list = all.filter((m) => !s || m.title.toLowerCase().includes(s));
     return [...list].sort((a, b) => {
       const aPin = a.is_pinned ? 1 : 0;
       const bPin = b.is_pinned ? 1 : 0;
       if (aPin !== bPin) return bPin - aPin;
       return 0;
     });
-  }, [maps.data, q]);
+  }, [all, q]);
 
   const onImport = async (file: File) => {
     setImporting(true);
@@ -80,7 +84,10 @@ function MindMapsHome() {
   return (
     <div className="mx-auto max-w-5xl p-4 md:p-8">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold tracking-tight">Mind Maps</h1>
+        <div className="flex items-center gap-3">
+          <h1 className="text-xl font-semibold tracking-tight">Mind Maps</h1>
+          <ProfileSwitcher />
+        </div>
         <div className="flex gap-2">
           <Button
             variant="outline"
@@ -108,7 +115,7 @@ function MindMapsHome() {
         />
       </div>
 
-      {maps.data.length > 0 && (
+      {all.length > 0 && (
         <div className="relative mb-5 max-w-sm">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -120,7 +127,7 @@ function MindMapsHome() {
         </div>
       )}
 
-      {maps.data.length === 0 ? (
+      {all.length === 0 ? (
         <div className="mx-auto mt-16 max-w-sm text-center">
           <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border bg-card">
             <Network className="h-5 w-5 text-primary" />
@@ -156,7 +163,8 @@ function MindMapsHome() {
 }
 
 function MapCard({ map }: { map: MindMapMeta }) {
-  const { rename, duplicate, remove, setLocked, setPinned } = useMindMapActions();
+  const { rename, duplicate, remove, setLocked, setPinned, moveToProfile } = useMindMapActions();
+  const other = map.profile === 2 ? 1 : 2;
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   return (
@@ -203,6 +211,9 @@ function MapCard({ map }: { map: MindMapMeta }) {
           </DropdownMenuItem>
           <DropdownMenuItem disabled={map.is_locked} onSelect={() => setRenaming(true)}>Rename</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => duplicate.mutate(map.id)}>Duplicate</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => moveToProfile.mutate({ id: map.id, profile: other })}>
+            Move to Profile {other}
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             disabled={map.is_locked}

@@ -16,7 +16,7 @@ export const Route = createFileRoute("/_authenticated/notes")({
 function NotesLayout() {
   const { pageId } = useParams({ strict: false });
   return (
-    <PageWorkspace scope={{ kind: "notes" }} title="Notes" activeId={pageId}>
+    <PageWorkspace activeId={pageId}>
       <Outlet />
     </PageWorkspace>
   );

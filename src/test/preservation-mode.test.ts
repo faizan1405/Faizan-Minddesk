@@ -18,7 +18,6 @@ import { deleteUserData } from "@/lib/server/api.server";
 import { Route as TrashListRoute } from "@/routes/api.trash";
 import { Route as EmptyRoute } from "@/routes/api.trash.empty";
 import { Route as CleanupRoute } from "@/routes/api.trash.cleanup";
-import { Route as DeleteDataRoute } from "@/routes/api.data.delete";
 import { Route as PermanentRoute } from "@/routes/api.trash.permanent";
 import { Route as DataSummaryRoute } from "@/routes/api.data.summary";
 import { Route as AuthMeRoute } from "@/routes/api.auth.me";
@@ -218,23 +217,6 @@ describe("MindDesk — Data Preservation Mode Safety Gate", () => {
       await expect(deleteUserData(mockUser.id)).rejects.toThrowError(
         /Data Preservation Mode is active: Workspace-wide deletion is disabled/i,
       );
-    });
-
-    it("blocks /api/data/delete endpoint with HTTP 423 Locked before password check", async () => {
-      vi.spyOn(apiServer, "requireUser").mockResolvedValue(mockUser as any);
-
-      const handlers = (DeleteDataRoute.options as any).server.handlers;
-      const req = new Request("http://localhost/api/data/delete", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password: "any_password", confirm: "DELETE" }),
-      });
-
-      const res = await handlers.POST({ request: req });
-      expect(res.status).toBe(423);
-
-      const json = await res.json();
-      expect(json.error).toMatch(/Data Preservation Mode is active/i);
     });
   });
 

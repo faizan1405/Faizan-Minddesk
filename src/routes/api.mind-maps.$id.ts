@@ -25,6 +25,7 @@ export const Route = createFileRoute("/api/mind-maps/$id")({
           base_version: z.number().int().optional(),
           is_locked: z.boolean().optional(),
           is_pinned: z.boolean().optional(),
+          profile: z.union([z.literal(1), z.literal(2)]).optional(),
         });
         return api.handle(async () => {
           const user = await api.requireUser(request);
@@ -66,6 +67,11 @@ export const Route = createFileRoute("/api/mind-maps/$id")({
             if (res.count === 0) throw new api.ApiError(404, "Mind map not found");
           }
 
+          if (b.profile !== undefined) {
+            const { updateProfiles } = await import("@/lib/server/profiles.server");
+            const { toggleId } = await import("@/lib/profiles");
+            await updateProfiles(user.id, (s) => ({ ...s, maps: toggleId(s.maps, params.id, b.profile === 2) }));
+          }
           const m = await prisma.mindMap.findFirst({ where, select: api.mindMapMetaSelect });
           if (!m) throw new api.ApiError(404, "Mind map not found");
           return api.json(api.mindMapMetaDto(m));
