@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
-  ArrowLeftRight, FileDown, FolderInput, MoreHorizontal, Network, Pencil, Pin, PinOff, Plus, Trash2,
+  ArrowLeftRight, FileDown, FolderInput, MoreHorizontal, Network, Palette, Pencil, Pin, PinOff, Plus, Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -29,6 +29,7 @@ export function NoteMenu({
   getDoc,
   onDeleted,
   onMovedProfile,
+  onColour,
   className,
 }: {
   page: PageMeta;
@@ -39,6 +40,7 @@ export function NoteMenu({
   getDoc?: () => Promise<Doc>;
   onDeleted?: () => void;
   onMovedProfile?: () => void;
+  onColour?: () => void;
   className?: string;
 }) {
   const navigate = useNavigate();
@@ -124,6 +126,7 @@ export function NoteMenu({
               { parent_id: page.id, project_id: null },
               { onSuccess: (p) => void navigate({ to: "/notes/$pageId", params: { pageId: p.id } }) },
             ))}
+          {onColour && item("Colour…", <Palette className="h-4 w-4" />, onColour)}
           {!isOpen && item("Rename", <Pencil className="h-4 w-4" />, () => setDialog("rename"))}
           {item("Move inside…", <FolderInput className="h-4 w-4" />, () => setDialog("move"))}
           {item(`Move to Profile ${other}`, <ArrowLeftRight className="h-4 w-4" />, () =>

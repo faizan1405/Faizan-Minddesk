@@ -18,6 +18,7 @@ import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated.settings'
 import { Route as AuthenticatedTrashRouteImport } from './routes/_authenticated.trash'
 import { Route as AuthenticatedVaultRouteImport } from './routes/_authenticated.vault'
+import { Route as ApiColorsRouteImport } from './routes/api.colors'
 import { Route as ApiHealthRouteImport } from './routes/api.health'
 import { Route as ApiImagesRouteImport } from './routes/api.images'
 import { Route as ApiMindMapsRouteImport } from './routes/api.mind-maps'
@@ -97,6 +98,11 @@ const AuthenticatedVaultRoute = AuthenticatedVaultRouteImport.update({
   id: '/vault',
   path: '/vault',
   getParentRoute: () => AuthenticatedRoute,
+} as any)
+const ApiColorsRoute = ApiColorsRouteImport.update({
+  id: '/api/colors',
+  path: '/api/colors',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiHealthRoute = ApiHealthRouteImport.update({
   id: '/api/health',
@@ -288,6 +294,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/trash': typeof AuthenticatedTrashRoute
   '/vault': typeof AuthenticatedVaultRoute
+  '/api/colors': typeof ApiColorsRoute
   '/api/health': typeof ApiHealthRoute
   '/api/images': typeof ApiImagesRouteWithChildren
   '/api/mind-maps': typeof ApiMindMapsRouteWithChildren
@@ -331,6 +338,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/trash': typeof AuthenticatedTrashRoute
   '/vault': typeof AuthenticatedVaultRoute
+  '/api/colors': typeof ApiColorsRoute
   '/api/health': typeof ApiHealthRoute
   '/api/images': typeof ApiImagesRouteWithChildren
   '/api/mind-maps': typeof ApiMindMapsRouteWithChildren
@@ -378,6 +386,7 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/trash': typeof AuthenticatedTrashRoute
   '/_authenticated/vault': typeof AuthenticatedVaultRoute
+  '/api/colors': typeof ApiColorsRoute
   '/api/health': typeof ApiHealthRoute
   '/api/images': typeof ApiImagesRouteWithChildren
   '/api/mind-maps': typeof ApiMindMapsRouteWithChildren
@@ -425,6 +434,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/trash'
     | '/vault'
+    | '/api/colors'
     | '/api/health'
     | '/api/images'
     | '/api/mind-maps'
@@ -468,6 +478,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/trash'
     | '/vault'
+    | '/api/colors'
     | '/api/health'
     | '/api/images'
     | '/api/mind-maps'
@@ -514,6 +525,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/trash'
     | '/_authenticated/vault'
+    | '/api/colors'
     | '/api/health'
     | '/api/images'
     | '/api/mind-maps'
@@ -555,6 +567,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   AuthRoute: typeof AuthRoute
+  ApiColorsRoute: typeof ApiColorsRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiImagesRoute: typeof ApiImagesRouteWithChildren
   ApiMindMapsRoute: typeof ApiMindMapsRouteWithChildren
@@ -639,6 +652,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/vault'
       preLoaderRoute: typeof AuthenticatedVaultRouteImport
       parentRoute: typeof AuthenticatedRoute
+    }
+    '/api/colors': {
+      id: '/api/colors'
+      path: '/api/colors'
+      fullPath: '/api/colors'
+      preLoaderRoute: typeof ApiColorsRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/health': {
       id: '/api/health'
@@ -1027,6 +1047,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   AuthRoute: AuthRoute,
+  ApiColorsRoute: ApiColorsRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiImagesRoute: ApiImagesRouteWithChildren,
   ApiMindMapsRoute: ApiMindMapsRouteWithChildren,

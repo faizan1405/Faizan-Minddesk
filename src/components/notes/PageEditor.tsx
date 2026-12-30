@@ -20,6 +20,9 @@ import { isEmptyContent, summarizeBlocks } from "@/lib/note-text";
 import { hasNotesInside, isBlankTitle, removeIfStillEmpty } from "@/lib/empty-notes";
 import { NoteEditor } from "./NoteEditor";
 import { NoteMenu } from "./NoteMenu";
+import { ColorDialog } from "@/components/app/ColorDialog";
+import { cssColor } from "@/lib/item-colors";
+import { useItemColors } from "@/lib/use-item-colors";
 import { ErrorState, LoadingState } from "@/components/app/PageStates";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -95,6 +98,9 @@ function LoadedEditor({
   const { togglePinPage } = usePageActions();
   const pagesQ = usePages();
   const pages = (pagesQ.data ?? []).filter((p) => p.project_id === null);
+  const colors = useItemColors("pages");
+  const [painting, setPainting] = useState(false);
+  const color = colors.colorOf(page.id, new Map(pages.map((p) => [p.id, p.parent_id ?? null])));
   const meta: PageMeta = pages.find((p) => p.id === page.id) ?? page;
 
   const [isPinned, setIsPinned] = useState(Boolean(page.is_pinned));
@@ -292,6 +298,14 @@ function LoadedEditor({
             void flush();
           }}
         />
+        <button type="button" onClick={() => setPainting(true)} aria-label="Note colour" title="Note colour"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg hover:bg-accent">
+          <span className="h-4 w-4 rounded-full" style={{ background: cssColor(color) }} aria-hidden />
+        </button>
+        {painting && (
+          <ColorDialog name={title.trim() || "Untitled"} value={color}
+            onPick={(c) => colors.pick(page.id, c)} onClose={() => setPainting(false)} />
+        )}
         <Button
           type="button"
           variant="ghost"
@@ -312,6 +326,7 @@ function LoadedEditor({
           pages={pages}
           isOpen
           getDoc={currentDoc}
+          onColour={() => setPainting(true)}
           onDeleted={leave}
           onMovedProfile={() => navigate({ to: "/notes" })}
         />
@@ -334,6 +349,7 @@ function LoadedEditor({
           </Button>
         </div>
       )}
+      <span className="mb-3 block h-1 w-12 rounded-full" style={{ background: cssColor(color) }} aria-hidden />
       <textarea
         ref={(el) => {
           if (el) {

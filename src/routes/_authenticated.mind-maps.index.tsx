@@ -1,6 +1,6 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type CSSProperties } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Lock, LockOpen, MoreHorizontal, Network, Pin, PinOff, Plus, Search, Upload } from "lucide-react";
+import { Lock, LockOpen, MoreHorizontal, Network, Palette, Pin, PinOff, Plus, Search, Upload } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,9 @@ import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { LoadingState } from "@/components/app/PageStates";
 import { useMindMapActions, useMindMaps, type MindMapMeta } from "@/lib/mindmaps";
 import { ProfileSwitcher } from "@/components/app/ProfileSwitcher";
+import { ColorDialog } from "@/components/app/ColorDialog";
+import { cssColor } from "@/lib/item-colors";
+import { useItemColors } from "@/lib/use-item-colors";
 import { inProfile, useProfile } from "@/lib/profile";
 import { parseMindMapJson } from "@/lib/mindmap-doc";
 
@@ -167,10 +170,17 @@ function MapCard({ map }: { map: MindMapMeta }) {
   const other = map.profile === 2 ? 1 : 2;
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const colors = useItemColors("maps");
+  const [painting, setPainting] = useState(false);
+  const color = colors.colorOf(map.id);
   return (
-    <div className="group relative min-w-0 rounded-2xl border bg-card transition-colors hover:border-primary/40">
-      <Link to="/mind-maps/$mapId" params={{ mapId: map.id }} className="block p-5 pr-12">
-        <Network className="mb-4 h-5 w-5 text-primary" />
+    <div className="tint-card group relative min-w-0 rounded-2xl border transition-colors"
+      style={{ "--c": cssColor(color) } as CSSProperties}>
+      <button type="button" onClick={() => setPainting(true)} aria-label={`Colour of ${map.title}`} title="Change colour"
+        className="tint-tile absolute left-4 top-4 flex h-10 w-10 items-center justify-center rounded-xl">
+        <Network className="h-5 w-5" aria-hidden />
+      </button>
+      <Link to="/mind-maps/$mapId" params={{ mapId: map.id }} className="block p-4 pt-[4.25rem]">
         <div className="flex items-center gap-1.5 font-medium">
           <span className="truncate">{map.title}</span>
           {map.is_pinned && (
@@ -205,6 +215,10 @@ function MapCard({ map }: { map: MindMapMeta }) {
             {map.is_pinned ? <PinOff className="mr-2 h-4 w-4" /> : <Pin className="mr-2 h-4 w-4" />}
             <span>{map.is_pinned ? "Unpin mind map" : "Pin mind map"}</span>
           </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setPainting(true)}>
+            <Palette className="mr-2 h-4 w-4" />
+            <span>Colour…</span>
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => setLocked.mutate({ id: map.id, locked: !map.is_locked })}>
             {map.is_locked ? "Unlock" : "Lock"}
@@ -224,6 +238,9 @@ function MapCard({ map }: { map: MindMapMeta }) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      {painting && (
+        <ColorDialog name={map.title} value={color} onPick={(c) => colors.pick(map.id, c)} onClose={() => setPainting(false)} />
+      )}
       <TextPromptDialog
         open={renaming}
         onOpenChange={setRenaming}

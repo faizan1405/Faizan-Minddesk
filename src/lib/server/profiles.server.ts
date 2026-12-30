@@ -1,4 +1,5 @@
 import { db } from "@/lib/server/api.server";
+import { colorsField, readColors } from "@/lib/item-colors";
 import { pageProfile, readProfileStore, withProfileStore, type Profile, type ProfileStore } from "@/lib/profiles";
 import { parseSettings } from "@/lib/settings-shared";
 
@@ -14,7 +15,7 @@ export async function updateProfiles(userId: string, change: (store: ProfileStor
     const before = readProfileStore(row?.data);
     const next = change(before);
     if (JSON.stringify(next) === JSON.stringify(before)) return;
-    const data = withProfileStore(parseSettings(row?.data ?? {}), next);
+    const data = withProfileStore({ ...parseSettings(row?.data ?? {}), ...colorsField(readColors(row?.data)) }, next);
     await tx.userSettings.upsert({ where: { userId }, create: { userId, data }, update: { data } });
   });
 }

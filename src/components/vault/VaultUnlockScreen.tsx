@@ -1,27 +1,8 @@
 import React, { useState } from "react";
-import {
-  ShieldCheck,
-  Lock,
-  KeyRound,
-  Eye,
-  EyeOff,
-  AlertTriangle,
-  Sparkles,
-  ArrowRight,
-  Loader2,
-  ShieldAlert,
-} from "lucide-react";
+import { Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { useVault } from "./VaultContext";
 import { toast } from "sonner";
 
@@ -73,111 +54,79 @@ export function VaultUnlockScreen() {
   };
 
   return (
-    <div className="flex min-h-[calc(100vh-8rem)] items-center justify-center p-4">
-      <Card className="w-full max-w-md border border-border/80 shadow-lg">
-        <CardHeader className="text-center pb-2">
-          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-            {isSetup ? <Sparkles className="h-7 w-7" /> : <ShieldCheck className="h-7 w-7" />}
+    <div className="flex min-h-[calc(100vh-10rem)] items-center justify-center px-5 py-8">
+      <div className="w-full max-w-sm text-center">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-primary/15 text-primary">
+          <ShieldCheck className="h-8 w-8" aria-hidden />
+        </div>
+        <h1 className="mt-4 text-xl font-semibold tracking-tight">
+          {isSetup ? "Create Your Private Vault" : "Unlock My Private Vault"}
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {isSetup ? "One master password protects your passwords and documents." : "Enter your master password."}
+        </p>
+
+        <form onSubmit={handleSubmit} className="mt-6 space-y-3 text-left">
+          <div className="space-y-1.5">
+            <Label htmlFor="master-password" className="sr-only">
+              {isSetup ? "Create Master Password" : "Vault Master Password"}
+            </Label>
+            <div className="relative">
+              <Input
+                id="master-password"
+                type={showPassword ? "text" : "password"}
+                placeholder={isSetup ? "Choose a master password (8+)" : "Master password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoFocus
+                required
+                className="h-12 rounded-full px-5 pr-12 text-base"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
+                title={showPassword ? "Hide password" : "Show password"}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
-          <CardTitle className="text-xl font-bold tracking-tight">
-            {isSetup ? "Create Your Private Vault" : "Unlock My Private Vault"}
-          </CardTitle>
-          <CardDescription className="text-xs text-muted-foreground pt-1 leading-relaxed">
-            {isSetup
-              ? "Protect your passwords, credentials, and personal identity documents with zero-knowledge client-side encryption."
-              : "Enter your vault master password to decrypt your saved passwords and personal documents."}
-          </CardDescription>
-        </CardHeader>
 
-        <form onSubmit={handleSubmit}>
-          <CardContent className="space-y-4 pt-2">
-            {/* Master Password Input */}
+          {isSetup && (
             <div className="space-y-1.5">
-              <Label htmlFor="master-password" className="text-xs font-semibold">
-                {isSetup ? "Create Master Password" : "Vault Master Password"}
+              <Label htmlFor="confirm-password" className="sr-only">
+                Confirm Master Password
               </Label>
-              <div className="relative">
-                <Input
-                  id="master-password"
-                  type={showPassword ? "text" : "password"}
-                  placeholder={
-                    isSetup ? "Choose a strong master password" : "Enter master password"
-                  }
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoFocus
-                  required
-                  className="pr-10 text-xs font-mono"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                  title={showPassword ? "Hide password" : "Show password"}
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
+              <Input
+                id="confirm-password"
+                type={showPassword ? "text" : "password"}
+                placeholder="Repeat master password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                required
+                className="h-12 rounded-full px-5 text-base"
+              />
             </div>
+          )}
 
-            {/* Confirm Password (only during setup) */}
-            {isSetup && (
-              <div className="space-y-1.5">
-                <Label htmlFor="confirm-password" className="text-xs font-semibold">
-                  Confirm Master Password
-                </Label>
-                <Input
-                  id="confirm-password"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="Repeat master password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  required
-                  className="text-xs font-mono"
-                />
-              </div>
-            )}
-
-            {/* Security Warning Callout */}
-            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] leading-relaxed text-foreground">
-              <div className="flex items-start gap-2">
-                <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-semibold text-amber-600 dark:text-amber-400">
-                    Zero-Knowledge Architecture
-                  </p>
-                  <p className="text-muted-foreground pt-0.5">
-                    MindDesk never sends your master password or unencrypted files to the server. If
-                    you forget your master password, your encrypted data cannot be recovered by
-                    anyone.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-
-          <CardFooter className="pt-2">
-            <Button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full gap-2 text-xs font-semibold h-9 shadow-sm"
-            >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>{isSetup ? "Deriving Argon2id Keys..." : "Unlocking Vault..."}</span>
-                </>
-              ) : (
-                <>
-                  <KeyRound className="h-4 w-4" />
-                  <span>{isSetup ? "Set Up Private Vault" : "Unlock Vault"}</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </>
-              )}
-            </Button>
-          </CardFooter>
+          <Button type="submit" disabled={isSubmitting} className="h-12 w-full gap-2 rounded-full text-base">
+            {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+            {isSubmitting
+              ? isSetup
+                ? "Creating keys…"
+                : "Unlocking…"
+              : isSetup
+                ? "Set Up Private Vault"
+                : "Unlock Vault"}
+          </Button>
         </form>
-      </Card>
+
+        <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+          Your master password never leaves this device. If you forget it, nobody can recover your data.
+        </p>
+      </div>
     </div>
   );
 }

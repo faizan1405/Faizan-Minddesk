@@ -1,22 +1,6 @@
-import React, { useState } from "react";
-import {
-  FileText,
-  FileCheck2,
-  Download,
-  Eye,
-  EyeOff,
-  Pencil,
-  Trash2,
-  Calendar,
-  Layers,
-  Copy,
-  Check,
-  Shield,
-  File,
-  Sparkles,
-} from "lucide-react";
+import { useState, type CSSProperties } from "react";
+import { FileCheck2, Download, Eye, EyeOff, Pencil, Trash2, Copy, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,6 +15,8 @@ import { toast } from "sonner";
 import { type DecryptedDocumentItem, useVault } from "./VaultContext";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
+import { cssColor } from "@/lib/item-colors";
+import { categoryColor } from "./category-color";
 import { format, differenceInDays } from "date-fns";
 
 interface DocumentCardProps {
@@ -90,8 +76,7 @@ export function DocumentCard({ item, onView, onEdit }: DocumentCardProps) {
     } else if (days <= 30) {
       expiryStatus = {
         label: `Expires in ${days} days`,
-        badgeCls:
-          "bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold border border-amber-500/30",
+        badgeCls: "bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold",
       };
     } else {
       expiryStatus = {
@@ -105,169 +90,107 @@ export function DocumentCard({ item, onView, onEdit }: DocumentCardProps) {
 
   return (
     <>
-      <Card className="group relative flex flex-col justify-between overflow-hidden border border-border/70 bg-card transition-all duration-200 hover:border-primary/40 hover:shadow-md">
-        <div>
-          {/* Card Header */}
-          <CardHeader className="flex flex-row items-start justify-between gap-3 p-4 pb-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-500/10 text-violet-500">
-                <FileCheck2 className="h-4 w-4" />
-              </div>
-              <div className="min-w-0">
-                <h3 className="truncate text-sm font-semibold tracking-tight text-foreground">
-                  {item.data.title}
-                </h3>
-                <div className="flex items-center gap-1.5 pt-0.5">
-                  <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground truncate">
-                    {item.data.category}
-                  </span>
-                  {expiryStatus && (
-                    <span className={`rounded px-1.5 py-0.5 text-[10px] ${expiryStatus.badgeCls}`}>
-                      {expiryStatus.label}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1 opacity-90 group-hover:opacity-100 transition-opacity">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                onClick={() => onEdit(item)}
-                title="Edit document details"
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className={cn(
-                  "h-8 w-8",
-                  isPreserved
-                    ? "text-muted-foreground/40 cursor-not-allowed"
-                    : "text-muted-foreground hover:text-destructive",
-                )}
-                disabled={isPreserved}
-                onClick={() => setDeleteConfirmOpen(true)}
-                title={
-                  isPreserved
-                    ? "Document deletion is disabled while Data Preservation Mode is active"
-                    : "Delete document"
-                }
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          </CardHeader>
-
-          {/* Document Content */}
-          <CardContent className="space-y-3 p-4 pt-1 text-xs">
-            {/* Document Number & Attachments Count */}
-            <div className="grid grid-cols-2 gap-2">
-              <div className="rounded-lg border bg-muted/30 p-2.5">
-                <span className="block text-[10px] text-muted-foreground font-medium mb-0.5">
-                  Document Number
-                </span>
-                <div className="flex items-center justify-between font-mono font-medium">
-                  <span className="truncate">{maskedDocNumber || "—"}</span>
-                  {item.data.documentNumber && (
-                    <button
-                      type="button"
-                      onClick={() => setRevealNumber((prev) => !prev)}
-                      className="text-muted-foreground hover:text-foreground"
-                      title={revealNumber ? "Mask number" : "Reveal number"}
-                    >
-                      {revealNumber ? (
-                        <EyeOff className="h-3.5 w-3.5" />
-                      ) : (
-                        <Eye className="h-3.5 w-3.5" />
-                      )}
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="rounded-lg border bg-muted/30 p-2.5">
-                <span className="block text-[10px] text-muted-foreground font-medium mb-0.5">
-                  Attachments
-                </span>
-                <div className="flex items-center gap-1.5 font-medium text-foreground">
-                  <Layers className="h-3.5 w-3.5 text-primary shrink-0" />
-                  <span>
-                    {attachmentCount > 0
-                      ? `${attachmentCount} file${attachmentCount > 1 ? "s" : ""}`
-                      : "No files"}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Private Notes Section (Dedicated on every document card) */}
-            <div className="rounded-lg border bg-accent/20 p-2.5">
-              <div className="flex items-center justify-between text-[11px] text-muted-foreground mb-1 font-medium">
-                <span className="flex items-center gap-1 font-semibold text-foreground/80">
-                  <FileText className="h-3 w-3 text-primary" />
-                  Private Notes
-                </span>
-                {item.data.notes && (
-                  <button
-                    type="button"
-                    onClick={copyNotes}
-                    className="flex items-center gap-1 text-primary hover:underline font-semibold"
-                  >
-                    {copiedNotes ? (
-                      <>
-                        <Check className="h-3 w-3 text-emerald-600" />
-                        <span className="text-emerald-600">Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3 w-3" />
-                        <span>Copy</span>
-                      </>
-                    )}
-                  </button>
-                )}
-              </div>
-              {item.data.notes ? (
-                <p className="whitespace-pre-wrap text-muted-foreground text-[11.5px] leading-relaxed max-h-24 overflow-y-auto">
-                  {item.data.notes}
-                </p>
-              ) : (
-                <p className="italic text-muted-foreground/60 text-[11px]">
-                  No private notes saved.
-                </p>
+      <div
+        data-document-card
+        className="tint-card flex flex-col gap-3 rounded-2xl border p-4 transition-colors"
+        style={{ "--c": cssColor(categoryColor(item.data.category)) } as CSSProperties}
+      >
+        <div className="flex items-start gap-3">
+          <div className="tint-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
+            <FileCheck2 className="h-5 w-5" aria-hidden />
+          </div>
+          <div className="min-w-0 flex-1">
+            <h3 className="truncate text-sm font-semibold">{item.data.title}</h3>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="tint-tile rounded-full px-2 py-0.5 font-medium">{item.data.category}</span>
+              {expiryStatus && (
+                <span className={cn("rounded-full px-2 py-0.5", expiryStatus.badgeCls)}>{expiryStatus.label}</span>
               )}
+              <span className="text-muted-foreground">
+                {attachmentCount > 0 ? `${attachmentCount} file${attachmentCount > 1 ? "s" : ""}` : "No files"}
+              </span>
             </div>
-          </CardContent>
+          </div>
         </div>
 
-        {/* Footer Actions */}
-        <CardFooter className="flex items-center justify-between border-t bg-muted/10 px-4 py-2 text-xs">
-          <Button
-            size="sm"
-            variant="default"
-            className="h-8 gap-1.5 px-3 text-xs font-medium"
-            onClick={() => onView(item)}
-          >
-            <Eye className="h-3.5 w-3.5" />
-            <span>View Document</span>
-          </Button>
+        {maskedDocNumber && (
+          <div className="flex items-center gap-1 rounded-xl bg-muted/50 py-1 pl-3 pr-1">
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] text-muted-foreground">Document Number</p>
+              <p className="truncate font-mono text-sm">{maskedDocNumber}</p>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-9 w-9 shrink-0 rounded-full"
+              aria-label={revealNumber ? "Mask number" : "Reveal number"}
+              title={revealNumber ? "Mask number" : "Reveal number"}
+              onClick={() => setRevealNumber((prev) => !prev)}
+            >
+              {revealNumber ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </Button>
+          </div>
+        )}
 
+        {item.data.notes && (
+          <div className="flex items-start gap-1 rounded-xl bg-muted/50 py-1 pl-3 pr-1">
+            <p className="max-h-20 min-w-0 flex-1 overflow-y-auto whitespace-pre-wrap break-words py-2 text-xs text-muted-foreground">
+              {item.data.notes}
+            </p>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-9 w-9 shrink-0 rounded-full"
+              aria-label="Copy document notes"
+              title="Copy notes"
+              onClick={copyNotes}
+            >
+              {copiedNotes ? <Check className="h-4 w-4 text-emerald-500" /> : <Copy className="h-4 w-4" />}
+            </Button>
+          </div>
+        )}
+
+        <div className="mt-auto flex items-center gap-1">
+          <Button className="h-9 gap-1.5 rounded-full px-4" onClick={() => onView(item)}>
+            <Eye className="h-4 w-4" /> View
+          </Button>
           <Button
-            size="sm"
             variant="outline"
-            className="h-8 gap-1.5 px-3 text-xs font-medium"
+            className="h-9 gap-1.5 rounded-full px-3"
             onClick={() => onView(item)}
             title="Download decrypted document"
           >
-            <Download className="h-3.5 w-3.5" />
-            <span>Download</span>
+            <Download className="h-4 w-4" /> Download
           </Button>
-        </CardFooter>
-      </Card>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="ml-auto h-9 w-9 rounded-full text-muted-foreground"
+            onClick={() => onEdit(item)}
+            aria-label="Edit document details"
+            title="Edit document details"
+          >
+            <Pencil className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 rounded-full text-muted-foreground hover:text-destructive"
+            disabled={isPreserved}
+            onClick={() => setDeleteConfirmOpen(true)}
+            aria-label="Delete document"
+            title={
+              isPreserved
+                ? "Document deletion is disabled while Data Preservation Mode is active"
+                : "Delete document"
+            }
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
 
       {/* Delete Confirmation Alert Dialog */}
       <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>

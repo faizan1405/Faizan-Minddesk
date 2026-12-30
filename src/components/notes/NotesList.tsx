@@ -1,10 +1,13 @@
 // The list of notes: search, pinned notes on their own, then everything else.
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, ListChecks, Pin, Plus, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ProfileSwitcher } from "@/components/app/ProfileSwitcher";
+import { ColorDialog } from "@/components/app/ColorDialog";
+import { cssColor } from "@/lib/item-colors";
+import { useItemColors } from "@/lib/use-item-colors";
 import { ancestors, pageTitle, type PageMeta } from "@/lib/pages";
 import { cn } from "@/lib/utils";
 import { NoteMenu } from "./NoteMenu";
@@ -40,6 +43,9 @@ export function NotesList({
 }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Set<string>>(new Set());
+  const colors = useItemColors("pages");
+  const [painting, setPainting] = useState<PageMeta | null>(null);
+  const parentOf = useMemo(() => new Map(pages.map((p) => [p.id, p.parent_id ?? null])), [pages]);
   const term = query.trim().toLowerCase();
 
   // Keep the branch holding the open note expanded.
@@ -84,25 +90,21 @@ export function NotesList({
     const children = flat ? undefined : kids.get(p.id);
     const isOpen = open.has(p.id);
     const total = p.check_total ?? 0;
+    const color = colors.colorOf(p.id, parentOf);
     return (
-      <li key={p.id}>
+      <li key={p.id} className="mt-1">
         <div
           data-note-row
-          className={cn(
-            "group flex items-center rounded-lg pr-1 transition-colors hover:bg-accent/60",
-            p.id === activeId && "bg-accent",
-          )}
-          style={{ paddingLeft: depth * 16 }}
+          data-active={p.id === activeId}
+          className="tint-row group flex items-center rounded-lg pr-1 transition-colors"
+          style={{ "--c": cssColor(color), marginLeft: depth * 16 } as CSSProperties}
         >
-          {children ? (
-            <button type="button" onClick={() => toggle(p.id)} aria-expanded={isOpen}
-              aria-label={isOpen ? `Hide notes inside ${pageTitle(p)}` : `Show notes inside ${pageTitle(p)}`}
-              className="flex h-11 w-7 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground">
-              <ChevronRight className={cn("h-4 w-4 transition-transform", isOpen && "rotate-90")} />
-            </button>
-          ) : (
-            <span className="w-3 shrink-0" />
-          )}
+          <button type="button" onClick={() => setPainting(p)} aria-label={`Colour of ${pageTitle(p)}`} title="Change colour"
+            className="flex h-12 w-12 shrink-0 items-center justify-center">
+            <span className="tint-tile flex h-8 w-8 items-center justify-center rounded-lg text-sm font-semibold uppercase" aria-hidden>
+              {Array.from(pageTitle(p))[0]}
+            </span>
+          </button>
           <Link to="/notes/$pageId" params={{ pageId: p.id }} className="min-w-0 flex-1 py-2 pr-1"
             aria-current={p.id === activeId ? "page" : undefined}>
             {context && <span className="block truncate text-[11px] text-muted-foreground">{context}</span>}
@@ -119,8 +121,15 @@ export function NotesList({
               {children && <span className="ml-auto shrink-0">{children.length} inside</span>}
             </span>
           </Link>
+          {children && (
+            <button type="button" onClick={() => toggle(p.id)} aria-expanded={isOpen}
+              aria-label={isOpen ? `Hide notes inside ${pageTitle(p)}` : `Show notes inside ${pageTitle(p)}`}
+              className="flex h-11 w-8 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground">
+              <ChevronRight className={cn("h-4 w-4 transition-transform", isOpen && "rotate-90")} />
+            </button>
+          )}
           <NoteMenu page={p} pages={pages} isOpen={false} onDeleted={() => onDeleted(p.id)}
-            onMovedProfile={() => onDeleted(p.id)}
+            onMovedProfile={() => onDeleted(p.id)} onColour={() => setPainting(p)}
             className="md:opacity-0 md:focus-visible:opacity-100 md:group-hover:opacity-100 md:data-[state=open]:opacity-100" />
         </div>
         {children && isOpen && <ul>{children.map((c) => row(c, { depth: depth + 1 }))}</ul>}
@@ -137,6 +146,10 @@ export function NotesList({
 
   return (
     <div className="flex h-full flex-col">
+      {painting && (
+        <ColorDialog name={pageTitle(painting)} value={colors.colorOf(painting.id, parentOf)}
+          onPick={(c) => colors.pick(painting.id, c)} onClose={() => setPainting(null)} />
+      )}
       <div className="space-y-2 px-3 pb-1 pt-4">
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-lg font-semibold tracking-tight">Notes</h1>

@@ -17,6 +17,7 @@ export const Route = createFileRoute("/api/settings")({
         const api = await import("@/lib/server/api.server");
         const { SettingsPatch, parseSettings } = await import("@/lib/settings-shared");
         const { readProfileStore, withProfileStore } = await import("@/lib/profiles");
+        const { colorsField, readColors } = await import("@/lib/item-colors");
         return api.handle(async () => {
           const user = await api.requireUser(request);
           const patch = SettingsPatch.parse(await api.readJson(request));
@@ -24,8 +25,8 @@ export const Route = createFileRoute("/api/settings")({
           const next = await prisma.$transaction(async (tx) => {
             const row = await tx.userSettings.findUnique({ where: { userId: user.id } });
             const merged = { ...parseSettings(row?.data ?? {}), ...patch };
-            // The row also holds which notes belong to Profile 2: keep that.
-            const data = withProfileStore(merged, readProfileStore(row?.data));
+            // The row also holds profiles and colours: keep them.
+            const data = withProfileStore({ ...merged, ...colorsField(readColors(row?.data)) }, readProfileStore(row?.data));
             await tx.userSettings.upsert({ where: { userId: user.id }, create: { userId: user.id, data }, update: { data } });
             return merged;
           });

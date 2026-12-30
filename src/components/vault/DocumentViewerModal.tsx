@@ -176,7 +176,7 @@ export function DocumentViewerModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[95vh] w-[95vw] max-w-5xl flex flex-col p-4 sm:p-6 overflow-hidden">
+      <DialogContent className="vault-dialog max-h-[95vh] w-[95vw] max-w-5xl flex flex-col p-4 sm:p-6 overflow-hidden">
         {/* Header */}
         <DialogHeader className="border-b pb-3">
           <div className="flex flex-wrap items-center justify-between gap-2">

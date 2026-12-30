@@ -8,6 +8,8 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/compone
 import { pageTitle, usePages } from "@/lib/pages";
 import { useMindMaps } from "@/lib/mindmaps";
 import { inProfile, useProfile } from "@/lib/profile";
+import { cssColor } from "@/lib/item-colors";
+import { useItemColors } from "@/lib/use-item-colors";
 import { cn } from "@/lib/utils";
 
 export type NavGroup = "notes" | "mind-maps" | "vault" | "more";
@@ -57,6 +59,9 @@ export function MobileBottomNav() {
   const profile = useProfile();
   const pinnedNotes = (pages || []).filter((p) => p.is_pinned && !p.project_id).filter(inProfile(profile));
   const pinnedMindMaps = (mindMaps || []).filter((m) => m.is_pinned).filter(inProfile(profile));
+  const noteColors = useItemColors("pages");
+  const mapColors = useItemColors("maps");
+  const parentOf = new Map((pages || []).map((p) => [p.id, p.parent_id ?? null]));
   const totalPinned = pinnedNotes.length + pinnedMindMaps.length;
 
   // Close the panel on any navigation (incl. Android/browser back).
@@ -139,7 +144,7 @@ export function MobileBottomNav() {
                     onClick={() => setMoreOpen(false)}
                     className="flex max-w-[160px] items-center gap-1.5 rounded-lg border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors active:bg-accent"
                   >
-                    <NotebookPen className="h-3.5 w-3.5 shrink-0 text-blue-500" />
+                    <NotebookPen className="h-3.5 w-3.5 shrink-0" style={{ color: cssColor(noteColors.colorOf(n.id, parentOf)) }} />
                     <span className="truncate">{pageTitle(n)}</span>
                   </Link>
                 ))}
@@ -151,7 +156,7 @@ export function MobileBottomNav() {
                     onClick={() => setMoreOpen(false)}
                     className="flex max-w-[160px] items-center gap-1.5 rounded-lg border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors active:bg-accent"
                   >
-                    <Network className="h-3.5 w-3.5 shrink-0 text-violet-500" />
+                    <Network className="h-3.5 w-3.5 shrink-0" style={{ color: cssColor(mapColors.colorOf(m.id)) }} />
                     <span className="truncate">{m.title}</span>
                   </Link>
                 ))}

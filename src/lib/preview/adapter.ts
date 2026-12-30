@@ -6,6 +6,7 @@ import { emptyContent, parseContent } from "@/lib/page-content";
 import { summarizeBlocks } from "@/lib/note-text";
 import { DisplayName, SettingsPatch, parseSettings, type Settings } from "@/lib/settings-shared";
 import { pageProfile, type Profile } from "@/lib/profiles";
+import { setColor, type ColorKind, type ItemColors } from "@/lib/item-colors";
 
 type Res = { status: number; data: unknown };
 type Row = Record<string, unknown> & { id: string };
@@ -94,6 +95,7 @@ const db = {
   vaultEntries: [] as Row[],
   vaultDocuments: [] as Row[],
   vaultAttachments: new Map<string, { base64: string; iv: string }>(),
+  colors: { pages: {}, maps: {} } as ItemColors,
 };
 
 const restored = loadSessionDb();
@@ -161,7 +163,8 @@ function handlePreviewRequest(
   }
   if (!signedIn) return err(401, "Not signed in");
 
-  const id = p[2] ?? "";
+  // Vault paths are one segment deeper (/api/vault/documents/:id), so their id is the last one.
+  const id = (p[1] === "vault" ? p[p.length - 1] : p[2]) ?? "";
 
   // ---- vault ----
   if (route === "GET /vault/meta") {
@@ -523,6 +526,15 @@ function handlePreviewRequest(
       if (Object.keys(patchData).length > 0) touch(m, patchData);
       return ok(meta(m));
     }
+  }
+
+  // ---- colours of notes and mind maps ----
+  if (route === "GET /colors") return ok(db.colors);
+  if (route === "PUT /colors") {
+    const b = body ?? {};
+    db.colors = setColor(db.colors, b["kind"] as ColorKind, String(b["id"]), (b["color"] as string | null) ?? null);
+    saveSessionDb();
+    return ok(db.colors);
   }
 
   // ---- images ----
